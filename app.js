@@ -1,0 +1,324 @@
+import Anthropic from './vendor/anthropic.js';
+const MODEL='claude-opus-5-5',PRICE_IN=4/1e6,PRICE_OUT=20/1e6;
+const apiKey=()=>{try{return localStorage.getItem('fl-key')||''}catch(e){return''}};
+const STR={type:'string'},ARR={type:'array',items:{type:'string'}};
+const obj=(p)=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
+const SCH_LIST=obj({recettes:{type:'array',items:obj({titre:STR,duree_min:{type:'integer'},pourquoi:STR,ingredients_stock:ARR,manque:ARR,fiche:STR})}});
+const SCH_RECIPE=obj({titre:STR,portions:STR,duree:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']}})},etapes:ARR,conseil_activite:STR,astuce:STR,conservation:STR});
+function trackUsage(u){if(!u)return;const m=new Date().toISOString().slice(0,7);let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}if(c.m!==m)c={m,usd:0,n:0};c.usd+=(u.input_tokens||0)*PRICE_IN+(u.output_tokens||0)*PRICE_OUT;c.n++;try{localStorage.setItem('fl-cost',JSON.stringify(c))}catch(e){}}
+async function ask(prompt,schema){
+ const client=new Anthropic({apiKey:apiKey(),dangerouslyAllowBrowser:true,maxRetries:2,timeout:120000});
+ const r=await client.beta.messages.create({model:MODEL,max_tokens:16000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]});
+ trackUsage(r.usage);
+ if(r.stop_reason==='refusal')throw{code:'refusal'};
+ if(r.stop_reason==='max_tokens')throw{code:'trunc'};
+ const t=r.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+ return JSON.parse(t);
+}
+function errText(e){const s=e&&e.status,m=String(e&&e.message||'');if(!navigator.onLine)return'Pas de connexion internet : la génération de recettes en a besoin.';if(s===401||s===403)return'Clé API refusée : vérifie-la dans Réglages.';if(s===429)return'Trop de demandes d’un coup : réessaie dans une minute.';if(/credit|billing|balance/i.test(m))return'Crédit API épuisé : recharge-le sur platform.claude.com.';if(s===529||s>=500)return'Claude est surchargé en ce moment, réessaie dans quelques minutes.';if(e&&e.code==='refusal')return'Claude n’a pas voulu répondre à cette demande, change un réglage et réessaie.';if(e&&e.code==='trunc')return'Réponse trop longue, réessaie.';return'La génération a échoué, réessaie.'}
+const ZONES=[['frigo','Frigo'],['congel','Congélateur'],['fl','Fruits et légumes'],['plac','Placards']];
+const ZN=Object.fromEntries(ZONES);
+const LV={ok:'Assez',low:'Un peu',none:'Épuisé',unk:'À vérifier'};
+const RAY={frigo:'Frais',congel:'Surgelés',fl:'Fruits et légumes',plac:'Épicerie'};
+const R=[
+['F01','Boulettes tomate-parmesan et légumes poêlés','c','bœuf haché, œuf, parmesan, tomate concentrée, courgette, aubergine','Guillaume 8/10 · Elisa 8 à 9/10. Garder les boulettes, changer seulement les légumes.'],
+['F02','Cajou caramélisées à la fleur de sel','c','noix de cajou, cassonade, fleur de sel'],
+['F03','Cinnamon rolls au beurre et à la cannelle','c','farine, lait, œuf, levure boulangère, beurre, cannelle, fromage frais'],
+['F04','Clafoutis à la poêle aux abricots et à la nectarine','c','abricot, nectarine, œuf, farine, yaourt grec, noix de cajou'],
+['F05','Colin croustillant, pâtes paprika-gingembre et carottes au miel','c','colin, pâtes, carotte, crème, gingembre, miel, poivron','Carottes au miel 9/10 pour les deux. Colin 6 et 8/10 : reprendre la garniture avec un autre plat.'],
+['F06','Cookies chocolat au lait, noix et cœur caramel','c','farine, beurre, œuf, chocolat au lait, noix, crème, cassonade'],
+['F07','Crumble pomme-amande au caramel beurre salé','c','pomme, amande, beurre, sucre, crème'],
+['F08','Granola à la poêle','c','avoine, noix de cajou, amande, miel, graines'],
+['F09','Hachis de bœuf à la patate douce','c','bœuf haché, patate douce, oignon, moutarde, lait ou crème'],
+['F10','Nouilles de riz sautées aux crevettes','c','nouilles de riz, crevettes, brocoli, gingembre, marinade asiatique','Guillaume 9/10 · Elisa 10/10. Vérifier la quantité de crevettes et la marinade.'],
+['F11','Pancakes amande et nectarines caramélisées','c','œuf, farine, amande, yaourt grec, nectarine'],
+['F12','Pâtes au saumon, citron et parmesan','c','pâtes, saumon, citron, parmesan, crème'],
+['F13','Pâtes courgettes, lardons et burrata','c','pâtes, courgette, lardons, burrata, crème','Guillaume 5 à 6/10 · Elisa 8/10. Vérifier les envies de chacun avant de le refaire.'],
+['F14','Poulet coco-cacahuète et ananas rôti','c','poulet, ananas, lait de coco, beurre de cacahuète, riz','Guillaume 9 à 10/10 · Elisa 9,5/10. Premier choix à deux pour du sucré-salé.'],
+['F15','Poulet fermier rôti miel-moutarde, pommes fondantes et chips','c','poulet entier, pomme de terre, miel, moutarde'],
+['F16','Poulet miel-soja, légumes, cajou et parmesan','c','poulet, sauce soja, miel, pomme de terre, noix de cajou, parmesan'],
+['F17','Quesadilla poulet-ananas-cheddar','c','poulet, ananas, tortilla, cheddar, poivron, oignon','Guillaume 10/10 pour le plat, 5/10 pour la sauce. Garder le montage, tester la sauce F17-S1 à part.'],
+['F18','Steaks de porc, pommes de terre et carottes poêlées','c','steak de porc, pomme de terre, carotte, oignon'],
+['F19','Tajine express de chipolatas aux abricots','c','chipolata, pomme de terre, carotte, abricot sec, raisin sec'],
+['F20','Udon aux crevettes laquées, caramel de soja','c','udon, crevettes, carotte, marinade asiatique, sauce huître, cassonade'],
+['F21','Bourdaloue aux pommes en éventail','a','pâte brisée, pomme, amande, beurre, œuf'],
+['F22','Bœuf bourguignon au four','a','bœuf à mijoter, vin rouge, carotte, oignon'],
+['F23','Carottes glacées au miel, coupées en biseau','a','carotte, beurre, miel, thym, citron'],
+['F24','Cassoulet express au poulet et aux haricots blancs','a','poulet, haricot blanc, carotte, tomate, oignon'],
+['F25','Coquillettes façon croziflette','a','coquillettes, poireau, champignon, lardons, comté'],
+['F26','Crêpes gratinées jambon, champignons et comté','a','farine, œuf, lait, jambon, champignon, comté, mozzarella'],
+['F27','Crêpes jambon-emmental à la béchamel','a','farine, œuf, lait, jambon, emmental, beurre'],
+['F28','Crevettes miel-citron-soja, riz et poivron','a','crevettes, poivron, riz, miel, citron, sauce soja'],
+['F29','Crumble pomme-amande au miel','a','pomme, amande, miel, farine, beurre'],
+['F30','Financier géant au beurre noisette','a','beurre, sucre glace, amande, farine, œuf'],
+['F31','Hauts de cuisse au miel, à la moutarde et au jus de pomme','a','hauts de cuisse de poulet, miel, moutarde, jus de pomme, crème'],
+['F32','Loaded potatoes au porc effiloché','a','pomme de terre, porc effiloché, cheddar, sauce crémeuse'],
+['F33','Loukoums maison','a','sucre, fécule de maïs, crème de tartre, eau de rose'],
+['F34','Pancakes banane-amande','a','banane, œuf, farine, amande, lait'],
+['F35','Pâtes au porc croustillant, paprika et citron vert','a','porc, pâtes, fécule, paprika, citron vert'],
+['F36','Pâtes façon bolognaise aux pois chiches','a','pâtes, pois chiches, tomate, carotte, oignon'],
+['F37','Pommes dauphine maison','a','pomme de terre, beurre, farine, œuf, huile de friture'],
+['F38','Poulet miel-soja, riz et champignons','a','poulet, riz, champignon, miel, sauce soja, ail, échalote','Pour deux : 350 à 400 g de poulet, 250 à 300 g de champignons, 250 g de riz cru.'],
+['F39','Poulet rôti à l’ail, au citron et au thym','a','poulet entier, pomme de terre, ail, citron, thym'],
+['F40','Pulled pork BBQ au jus de pomme','a','épaule de porc, jus de pomme, vinaigre de cidre, bouillon, sauce barbecue'],
+['F41','Risotto aux restes de poulet rôti','a','poulet rôti, riz à risotto, bouillon, parmesan ou comté, oignon'],
+['F42','Risotto crémeux au chorizo et poivron caramélisé','a','riz, chorizo, poivron, bouillon, parmesan'],
+['F43','Riz poêlé au bœuf et aux deux poivrons verts','a','bœuf haché, riz, poivron, tomate concentrée, ail'],
+['F44','Sablés amande-chocolat','a','amande, farine, beurre, œuf, chocolat noir'],
+['F45','Tarte fine aux pommes, abricot et amandes grillées','a','pâte feuilletée, pomme, confiture d’abricot, amande'],
+['F46','Tarte fine aux pommes et glaçage aux pelures','a','pâte feuilletée, pomme, beurre, amande, œuf'],
+['F47','Tartiflette aux pommes de terre dorées','a','pomme de terre, lardons, reblochon, oignon, crème'],
+['F48','Tiramisu spéculoos-caramel sans café','a','mascarpone, œuf, biscuits cuillère, spéculoos, caramel'],
+['F49','Pâtes crémeuses du carnet de juillet','s','pâtes'],
+['F50','Poulet coco-curry aux champignons et carottes','s','poulet, lait de coco, curry, champignon, carotte, riz','Proportions et méthode manquantes : une reconstitution serait une nouvelle version.'],
+['F51','Quesadilla poulet-mangue','s','poulet, mangue, tortilla'],
+['F52','Saumon laqué miel-soja','s','saumon, miel, sauce soja'],
+['F53','Bûche marron, vanille et cassis','p','marron, vanille, cassis, amande, châtaigne'],
+['F54','Boîte de Noël aux trois biscuits','p','farine, beurre, noisette, cannelle, chocolat au lait'],
+['F55','Foie gras aux figues et au porto','p','foie gras, figue, porto, armagnac'],
+['F56','Gravlax de cabillaud rose, gel citron vert et pomme','p','cabillaud, betterave, citron vert, pomme'],
+['F57','Poulet laqué soja-miel, maïs et semoule','p','poulet, sauce soja, miel, maïs, semoule'],
+['G-PDJ-A','Gaufres chocolat-noisette et smoothie tropical','g','farine, avoine, chocolat noir, noisette, mangue, ananas, kiwi, skyr','Petit-déjeuner de Guillaume, quinzaine A.'],
+['G-PDJ-B','Brioche perdue vanille-amande et smoothie myrtille','g','brioche, œuf, lait, amande, myrtille, banane, kéfir, skyr','Petit-déjeuner de Guillaume, quinzaine B.'],
+['G-COL-A','Crunch Mix et chips de pomme','g','riz soufflé, edamame, pois chiches, noix de cajou, pomme, grué de cacao','Goûter de Guillaume, lot de 14.'],
+['E-PDJ-A','French Sunrise et Golden Sunset','e','brioche, jambon, comté, mangue, pêche, fruit de la passion, skyr','Petit-déjeuner d’Elisa. Pas de citron, banane, chocolat ni fruits chauds le matin.'],
+['E-PDJ-B','Maple Sunrise et Peach Melba','e','brioche, œuf, bacon, cheddar, sirop d’érable, pêche, framboise','Petit-déjeuner d’Elisa. Aucun essai confirmé.']
+];
+const ALIAS={'steak hache surgele':['boeuf hache','steak hache'],'flocon d avoine':['avoine'],'poudre d amande':['amande'],'levure seche':['levure boulangere'],'sauce et couli de tomate':['tomate','sauce tomate','coulis de tomate'],'cacao':['grue de cacao'],'pate a lasagne':['lasagne'],'legume surgele haricot':['haricot vert','haricot']};
+const ESS=['oeuf','lait','beurre','riz','pate','oignon','pomme de terre','farine','ail','echalote','creme','carotte','sauce soja','miel','moutarde'];
+const norm=s=>String(s).toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'`-]/g,' ').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.length>3?w.replace(/[sx]$/,''):w).join(' ');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const S={load(k,d){try{const v=JSON.parse(localStorage.getItem('fl-'+k));return v??d}catch(e){return d}},save(k,v){try{localStorage.setItem('fl-'+k,JSON.stringify(v))}catch(e){toast('Mémoire du téléphone pleine')}}};
+let stock=S.load('stock',[]),courses=S.load('courses',[]),journal=S.load('journal',[]),days=S.load('jours',{}),repas=S.load('repas',[]),open=null,sFilter='all';
+let G={act:null,h:'',meal:null,props:null,detail:null,cooked:null,busy:false,err:''};
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2400)}
+const now=()=>new Date().toISOString();
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function stamp(iso){const d=new Date(iso);return d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
+const fmtD=s=>s?new Date(s+'T12:00').toLocaleDateString('fr-FR'):'';
+function daysTo(s){if(!s)return null;const a=new Date(today()+'T12:00'),b=new Date(s+'T12:00');return Math.round((b-a)/864e5)}
+function slug(n){return norm(n).replace(/ /g,'-').slice(0,60)||('x'+Date.now())}
+function log(txt){journal.unshift({t:now(),txt});journal=journal.slice(0,300);S.save('journal',journal)}
+function putStock(it,msg){it={...it,upd:now()};const i=stock.findIndex(s=>s.id===it.id);if(i>=0)stock[i]=it;else stock.push(it);S.save('stock',stock);if(msg)log(msg);renderAll()}
+function delStock(id,msg){stock=stock.filter(s=>s.id!==id);S.save('stock',stock);if(msg)log(msg);renderAll()}
+function putCourse(it,msg){it={...it,upd:now()};const i=courses.findIndex(c=>c.id===it.id);if(i>=0)courses[i]=it;else courses.push(it);S.save('courses',courses);if(msg)log(msg);renderAll()}
+function delCourses(ids,msg){courses=courses.filter(c=>!ids.includes(c.id));S.save('courses',courses);if(msg)log(msg);renderAll()}
+const rank=l=>({ok:3,low:2,unk:1,none:0}[l]??0);
+function findStock(name){const k=norm(name);if(!k)return null;let best=null,bs=0;for(const s of stock){const sk=norm(s.n);for(const x of [sk,...(ALIAS[sk]||[])]){let sc=0;if(x===k)sc=1000;else if(x.length>2&&k.length>2&&(' '+k+' ').includes(' '+x+' '))sc=x.length;else if(x.length>2&&k.length>2&&(' '+x+' ').includes(' '+k+' '))sc=k.length/2;if(sc>bs||(sc&&sc===bs&&rank(s.lvl)>rank(best.lvl))){bs=sc;best=s}}}return best}
+// ---------- ALERTES
+function urgent(){return stock.filter(s=>s.lvl!=='none'&&((s.d&&daysTo(s.d)<=3)||s.p)).sort((a,b)=>(daysTo(a.d)??99)-(daysTo(b.d)??99))}
+function shopState(){const none=stock.filter(s=>s.lvl==='none');const low=stock.filter(s=>s.lvl==='low');const essOut=none.filter(s=>ESS.includes(norm(s.n)));const essLow=low.filter(s=>ESS.includes(norm(s.n)));const level=essOut.length>=2||none.length>=4?'now':(essOut.length+essLow.length>=6||none.length+low.length>=12)?'soon':'';return{none,low,essOut,essLow,level}}
+function renderAlerts(){
+ let h='';const u=urgent();
+ if(u.length)h+=`<div class="alert dlc"><b>À consommer en priorité</b><ul>${u.slice(0,6).map(s=>{const d=daysTo(s.d);const w=d==null?'à finir':d<0?`date dépassée depuis ${-d} j, vérifie avant de consommer`:d===0?'à consommer aujourd’hui':d===1?'à consommer demain':`à consommer d’ici ${d} jours`;return `<li>${esc(s.n)} : ${w}</li>`}).join('')}</ul>Les recettes générées les utiliseront en premier.</div>`;
+ const sh=shopState();
+ if(sh.level){const miss=[...sh.essOut,...sh.none.filter(s=>!sh.essOut.includes(s))].slice(0,6).map(s=>esc(s.n)).join(', ');h+=`<div class="alert shop"><b>${sh.level==='now'?'Il est temps de faire des courses':'Courses à prévoir bientôt'}</b>${sh.none.length} produit${sh.none.length>1?'s':''} épuisé${sh.none.length>1?'s':''} (${miss}) et ${sh.low.length} presque fini${sh.low.length>1?'s':''}.<br><button type="button" class="btn" data-go="prep">Préparer ma liste</button></div>`}
+ const nodate=stock.filter(s=>(s.zone==='frigo'||s.zone==='fl')&&s.lvl!=='none'&&!s.d);
+ if(nodate.length)h+=`<div class="alert info"><b>${nodate.length} produit${nodate.length>1?"s":""} frais sans date</b>Ajoute leur date limite dans le Stock (crayon ✎) pour que je te prévienne avant qu’ils ne se perdent. <br><button type="button" class="btn gh" data-go="nodate">Compléter les dates</button></div>`;
+ $('alerts').innerHTML=h;
+}
+$('alerts').addEventListener('click',e=>{const g=e.target.closest('[data-go]')?.dataset.go;if(g==='prep'){prepList();location.hash='courses'}else if(g==='nodate'){sFilter='nodate';location.hash='stock'}});
+// ---------- ACTIVITÉ / REPAS
+const ACTS=[['repos','Repos'],['basket','Entraînement basket'],['perso','Séance perso'],['match','Match']];
+const MEALS=[['pdj','Petit-déj'],['dej','Déjeuner'],['gouter','Goûter'],['diner','Dîner']];
+function defMeal(){const h=new Date().getHours()+new Date().getMinutes()/60;return h<10.5?'pdj':h<14.5?'dej':h<17.5?'gouter':'diner'}
+function defAct(){const d=new Date().getDay();return d===2||d===5?{act:'basket',h:'20:30',guess:true}:{act:'repos',h:'',guess:true}}
+function loadDay(){const d=days[today()];if(d){G.act=d.act;G.h=d.h||'';G.guess=false}}
+function saveDay(){G.guess=false;days[today()]={act:G.act,h:G.h||'',upd:now()};const ks=Object.keys(days).sort();while(ks.length>60)delete days[ks.shift()];S.save('jours',days)}
+function actNote(){if(G.act==='repos')return'Jour sans séance : repas équilibré et plaisir, sans contrainte particulière.';const lbl=ACTS.find(a=>a[0]===G.act)[1].toLowerCase();let t=G.h?`${lbl.charAt(0).toUpperCase()+lbl.slice(1)} à ${G.h}`:lbl.charAt(0).toUpperCase()+lbl.slice(1);if(G.guess)t+=' (habitude du mardi et du vendredi, à confirmer)';if(G.h){const [hh,mm]=G.h.split(':').map(Number);const diff=hh+mm/60-(new Date().getHours()+new Date().getMinutes()/60);if(diff>3)t+=' : repas complet et digeste maintenant, collation légère 1 à 2 h avant si besoin.';else if(diff>1)t+=' : repas léger et facile à digérer, sans trop de gras ni de fibres.';else if(diff>-0.5)t+=' : séance imminente, plutôt une petite collation simple.';else t+=' : après la séance, repas de récupération avec protéines et féculents.'}return t}
+function renderGen(){
+ if(!G.act){const d=defAct();G.act=d.act;G.h=d.h;G.guess=d.guess}
+ if(!G.meal)G.meal=defMeal();
+ $('act').innerHTML=ACTS.map(([k,t])=>`<button type="button" class="chip" data-act="${k}" aria-pressed="${G.act===k}">${t}</button>`).join('');
+ $('actTime').hidden=G.act==='repos';$('actH').value=G.h||'';
+ $('actNote').textContent=actNote();
+ if(!G.style)G.style='gouts';$('style').innerHTML=[['gouts','Selon mes goûts'],['original','Surprends-moi']].map(([k,t])=>`<button type="button" class="chip" data-style="${k}" aria-pressed="${G.style===k}">${t}</button>`).join('');
+ $('meal').innerHTML=MEALS.map(([k,t])=>`<button type="button" class="chip" data-meal="${k}" aria-pressed="${G.meal===k}">${t}</button>`).join('');
+ $('stocklist').innerHTML=stock.filter(s=>s.lvl!=='none').map(s=>`<option value="${esc(s.n)}">`).join('');
+ $('go').disabled=G.busy;$('go').textContent=G.busy==='list'?'Je cherche des idées…':'Générer des recettes';
+}
+$('act').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;G.act=b.dataset.act;if(G.act==='repos')G.h='';else if(!G.h)G.h=G.act==='basket'?'20:30':'';saveDay();renderGen()});
+$('actH').addEventListener('change',e=>{G.h=e.target.value;saveDay();renderGen()});
+$('style').addEventListener('click',e=>{const b=e.target.closest('[data-style]');if(!b)return;G.style=b.dataset.style;renderGen()});
+$('meal').addEventListener('click',e=>{const b=e.target.closest('[data-meal]');if(!b)return;G.meal=b.dataset.meal;renderGen()});
+// ---------- CONTEXTE POUR CLAUDE
+function context(){
+ const L=s=>{const d=daysTo(s.d);return `- ${s.n} (${ZN[s.zone]||s.zone}) : ${LV[s.lvl]}${s.qty?', '+s.qty:''}${s.d?`, date limite ${fmtD(s.d)}${d<0?' (DÉPASSÉE)':d<=3?' (PROCHE)':''}`:''}${s.p?', À FINIR EN PRIORITÉ':''}`};
+ const have=stock.filter(s=>s.lvl==='ok'||s.lvl==='low'),ver=stock.filter(s=>s.lvl==='unk'),out=stock.filter(s=>s.lvl==='none');
+ const who=$('who').value,meal=MEALS.find(m=>m[0]===G.meal)[1];
+ const act=G.act==='repos'?'Repos (pas de séance aujourd’hui).':`${ACTS.find(a=>a[0]===G.act)[1]}${G.h?' à '+G.h:''} aujourd’hui${G.guess?' (habitude, non confirmée)':''}. Heure actuelle : ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`;
+ const fav=R.filter(r=>r[4]&&/\/10/.test(r[4])).map(r=>`${r[0]} ${r[1]} — ${r[4]}`).join('\n');
+ const carnet=R.filter(r=>r[2]==='c'||r[2]==='a').map(r=>`${r[0]} ${r[1]}`).join(' ; ');
+ return `Tu es le cuisinier de Food Lab, l'assistant cuisine d'un foyer en France. Réponds en français.
+REPAS : ${meal}. POUR : ${who==='g'?'Guillaume seul (1 portion)':who==='e'?'Elisa seule (1 portion)':'Guillaume et Elisa (2 portions)'}.
+ACTIVITÉ DU JOUR (Guillaume, basketteur) : ${act}
+Adapte au moment de la séance : avant (environ 3 h avant) repas digeste riche en féculents, modéré en gras et fibres ; juste avant, collation simple ; après, récupération avec protéines et féculents et de l'eau. Jour de repos : repas équilibré. Ne donne aucun calcul de calories et aucun conseil médical.
+PROFILS : Guillaume aime le gourmand et le sucré-salé, les textures et les sauces ; il a un mini-four et aime les préparations à l'avance et les portions individuelles. Elisa : au petit-déjeuner, pas de citron, banane, chocolat ni fruits chauds (ce ne sont pas des exclusions générales). Aucune allergie connue.
+STOCK DISPONIBLE (déclaré, quantités approximatives) :
+${have.map(L).join('\n')||'(vide)'}
+À VÉRIFIER (présence signalée, quantité inconnue) : ${ver.map(s=>s.n).join(', ')||'aucun'}
+ÉPUISÉS (ne pas utiliser) : ${out.map(s=>s.n).join(', ')||'aucun'}
+Ingrédients de base supposés présents : sel, poivre, eau, huile de cuisson.
+FAVORIS NOTÉS DU FOYER :
+${fav}
+CARNET DU FOYER (titres, pour t'inspirer si c'est faisable) : ${carnet}
+DERNIERS REPAS CUISINÉS (avec note sur 10 si donnée, pour apprendre ses goûts et éviter de répéter) :
+${repas.slice(0,15).map(r=>'- '+r.titre+(r.note?' : '+r.note+'/10':'')).join('\n')||'aucun pour l’instant'}`;
+}
+// ---------- GÉNÉRATION
+function setBusy(b){G.busy=b;renderGen();renderProps()}
+async function generate(){
+ if(!apiKey()){G.err='Ajoute d’abord ta clé API Claude dans Réglages.';return renderProps()}
+ const must=$('must').value.trim();
+ G.props=null;G.detail=null;G.cooked=null;G.err='';$('detail').innerHTML='';setBusy('list');
+ const urg=urgent().map(s=>s.n);
+ const prompt=context()+`
+
+DEMANDE : propose exactement 4 recettes différentes (styles et techniques variés). ${G.style==='original'?'STYLE : surprends-le avec des recettes originales et créatives (associations inattendues, cuisines du monde, textures), qui restent faisables et gourmandes.':'STYLE : des recettes qui correspondent à ses goûts connus (favoris et notes ci-dessus), en variant par rapport aux derniers repas.'} réalisables MAINTENANT avec le stock disponible. Au plus 1 ingrédient secondaire manquant par recette, à signaler (zéro de préférence). N'utilise pas les produits épuisés.
+${urg.length?'Utilise en priorité ces produits à consommer vite : '+urg.join(', ')+'.':''}
+${must?'OBLIGATOIRE : chacune des 4 recettes doit utiliser « '+must+' ».':''}
+Si une recette correspond à une fiche du carnet, indique son code (ex. F43).
+Réponds uniquement en JSON : {"recettes":[{"titre":"…","duree_min":25,"pourquoi":"une phrase : ce qu'elle utilise du stock et pourquoi elle convient à l'activité du jour","ingredients_stock":["noms exacts du stock utilisés"],"manque":["ingrédient manquant éventuel"],"fiche":"F43 ou vide"}]}`;
+ try{const r=await ask(prompt,SCH_LIST);G.props=(r&&Array.isArray(r.recettes)?r.recettes:[]).slice(0,4);if(!G.props.length)G.err='Pas de proposition reçue, réessaie.';G.must=must}
+ catch(e){G.err=errText(e)}
+ setBusy(false);try{localStorage.setItem('foodlab-props',JSON.stringify({props:G.props,t:Date.now()}))}catch(e){}
+}
+function renderProps(){
+ const el=$('props');
+ if(G.busy==='list'){el.innerHTML='<p class="wait">Je regarde ton stock et ta journée…</p>';return}
+ if(G.err){el.innerHTML=`<div class="alert info">${esc(G.err)}</div>`;return}
+ if(!G.props){el.innerHTML='';return}
+ el.innerHTML=`<h2>4 idées pour toi <small>touche pour la recette</small></h2>`+G.props.map((p,i)=>`<button type="button" class="prop" data-p="${i}" aria-pressed="${G.detail&&G.detail.i===i}"><h3>${esc(p.titre)}</h3><div class="meta">${p.duree_min?esc(p.duree_min)+' min':''}${p.fiche?' · fiche '+esc(p.fiche):''}</div><p>${esc(p.pourquoi)}</p>${p.manque&&p.manque.filter(Boolean).length?`<div class="miss">Manque : ${esc(p.manque.filter(Boolean).join(', '))}</div>`:''}</button>`).join('');
+}
+$('go').addEventListener('click',generate);
+$('props').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openRecipe(+b.dataset.p)});
+async function openRecipe(i){
+ const p=G.props[i];if(!p||G.busy)return;G.cooked=null;G.detail={i,p,r:null};renderDetail(true);
+ const prompt=context()+`
+
+RECETTE CHOISIE : « ${p.titre} » (${p.pourquoi})${p.fiche?' — fiche '+p.fiche+' du carnet':''}.
+Donne la recette complète et précise pour les portions demandées : quantités en grammes ou unités, ordre des cuissons, indices de cuisson et de texture, températures à cœur pour viandes et volailles si utile. Ajoute un conseil lié à l'activité du jour (moment de manger, portion, collation). Indique pour chaque ingrédient s'il est en stock.
+Réponds uniquement en JSON : {"titre":"…","portions":"…","duree":"…","ingredients":[{"nom":"nom exact du stock si possible","quantite":"…","stock":"oui|verifier|non"}],"etapes":["…"],"conseil_activite":"…","astuce":"variante ou astuce utile","conservation":"restes : conservation et réchauffage"}`;
+ try{const r=await ask(prompt,SCH_RECIPE);if(G.detail&&G.detail.p===p){G.detail.r=r;renderDetail()}}
+ catch(e){if(G.detail&&G.detail.p===p){G.detail.err=errText(e);renderDetail()}}
+}
+function renderDetail(scroll){
+ renderProps();const el=$('detail');const d=G.detail;if(!d){el.innerHTML='';return}
+ if(d.err){el.innerHTML=`<div class="alert info">${esc(d.err)}</div>`;return}
+ if(!d.r){el.innerHTML=`<div class="recipe"><h3>${esc(d.p.titre)}</h3><p class="wait">J’écris la recette…</p></div>`;if(scroll)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+ const r=d.r,ing=Array.isArray(r.ingredients)?r.ingredients:[],et=Array.isArray(r.etapes)?r.etapes:[];
+ const missing=ing.filter(x=>x.stock==='non');
+ let h=`<div class="recipe"><h3>${esc(r.titre||d.p.titre)}</h3><div class="note">${esc([r.portions,r.duree].filter(Boolean).join(' · '))}</div>
+ <h4>Ingrédients</h4><ul>${ing.map(x=>`<li${x.stock==='non'?' class="no"':''}>${esc(x.quantite)} ${esc(x.nom)}${x.stock==='non'?' (à acheter)':x.stock==='verifier'?' (à vérifier)':''}</li>`).join('')}</ul>
+ <h4>Étapes</h4><ol>${et.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+ ${r.conseil_activite?`<div class="tip"><b>Avec ta journée :</b> ${esc(r.conseil_activite)}</div>`:''}
+ ${r.astuce?`<p class="note"><b>Astuce :</b> ${esc(r.astuce)}</p>`:''}${r.conservation?`<p class="note"><b>Restes :</b> ${esc(r.conservation)}</p>`:''}
+ <div class="acts"><button type="button" class="btn acc" data-r="cook">Je l’ai cuisinée</button>${missing.length?`<button type="button" class="btn gh" data-r="buy">Ajouter les ${missing.length} manquants aux courses</button>`:''}<button type="button" class="btn gh" data-r="copy">Copier la recette</button></div>`;
+ if(G.cooked){h+=`<h4>Mettre le stock à jour</h4><p class="note">Pour chaque produit utilisé, dis-moi ce qu’il en reste. Rien n’est retiré sans ta confirmation.</p>`+G.cooked.map((c,j)=>`<div class="ded"><span class="nm">${esc(c.s.n)} <small>${esc(c.q)} utilisé · avant : ${LV[c.s.lvl]}${c.s.qty?', '+esc(c.s.qty):''}</small></span><div class="lvls">${[['keep','Inchangé'],['ok','Assez'],['low','Un peu'],['none','Épuisé']].map(([k,t])=>`<button type="button" class="${k==='keep'?'keep':'l-'+k}" data-ck="${j}" data-v="${k}" aria-pressed="${c.v===k}">${t}</button>`).join('')}</div></div>`).join('')+`<label class="t" for="rate" style="display:block;margin:12px 0 6px;font-weight:500">Ta note du plat (pour que je connaisse tes goûts)</label><select id="rate"><option value="">Pas de note</option>${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}"${G.rate==n?' selected':''}>${n}/10</option>`).join('')}</select><div class="acts"><button type="button" class="btn" data-r="save">Enregistrer</button></div>`}
+ el.innerHTML=h+'</div>';if(scroll)el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('detail').addEventListener('change',e=>{if(e.target.id==='rate')G.rate=e.target.value?+e.target.value:null});
+$('detail').addEventListener('click',async e=>{
+ const d=G.detail;if(!d||!d.r)return;
+ const ck=e.target.closest('[data-ck]');if(ck){G.cooked[+ck.dataset.ck].v=ck.dataset.v;renderDetail();return}
+ const a=e.target.closest('[data-r]')?.dataset.r;const ing=d.r.ingredients||[];
+ if(a==='cook'){const seen=new Set();G.cooked=ing.map(x=>({s:findStock(x.nom),q:x.quantite||''})).filter(c=>c.s&&!seen.has(c.s.id)&&seen.add(c.s.id)).map(c=>({...c,v:'keep'}));if(!G.cooked.length){G.cooked=null;toast('Aucun produit du stock reconnu');log(`Repas cuisiné : ${d.r.titre||d.p.titre}`)}renderDetail()}
+ else if(a==='save'){const ch=G.cooked.filter(c=>c.v!=='keep');for(const c of ch)putStock({...c.s,lvl:c.v,qty:c.v==='none'?'':c.s.qty,p:c.v==='none'?false:c.s.p});log(`Repas cuisiné : ${d.r.titre||d.p.titre}${ch.length?' — stock mis à jour ('+ch.map(c=>c.s.n+' : '+LV[c.v]).join(', ')+')':''}`);repas.unshift({t:now(),titre:d.r.titre||d.p.titre,repas:G.meal,activite:G.act,h:G.h||'',note:G.rate||null});repas=repas.slice(0,200);S.save('repas',repas);G.cooked=null;G.rate=null;toast('Bon appétit ! Stock mis à jour');renderDetail();renderAll()}
+ else if(a==='buy'){const m=ing.filter(x=>x.stock==='non');m.forEach(x=>addCourse(x.nom,x.quantite,null,true));toast(m.length+' article(s) ajouté(s) aux courses');log(`Courses : manquants de « ${d.r.titre} » ajoutés`)}
+ else if(a==='copy'){const r=d.r;const t=`${r.titre}\n${[r.portions,r.duree].filter(Boolean).join(' · ')}\n\nIngrédients\n${ing.map(x=>'- '+x.quantite+' '+x.nom).join('\n')}\n\nÉtapes\n${(r.etapes||[]).map((x,i)=>(i+1)+'. '+x).join('\n')}${r.conseil_activite?'\n\n'+r.conseil_activite:''}`;try{await navigator.clipboard.writeText(t);toast('Recette copiée')}catch(err){toast('Copie refusée par le navigateur')}}
+});
+// ---------- STOCK
+function renderStock(){
+ $('sf').innerHTML=[['all','Tout'],['prio','À finir'],['low','Un peu'],['none','Épuisés'],['unk','À vérifier'],['nodate','Frais sans date']].map(([k,t])=>`<button type="button" class="chip" data-sf="${k}" aria-pressed="${sFilter===k}">${t}</button>`).join('');
+ const q=norm($('sq').value);
+ const f=s=>sFilter==='all'||(sFilter==='prio'?s.p||(s.d&&daysTo(s.d)<=3):sFilter==='nodate'?(s.zone==='frigo'||s.zone==='fl')&&s.lvl!=='none'&&!s.d:s.lvl===sFilter);
+ let items=stock.filter(s=>(!q||norm(s.n).includes(q))&&f(s));
+ $('slist').innerHTML=ZONES.map(([z,t])=>{const its=items.filter(s=>s.zone===z).sort((a,b)=>((daysTo(a.d)??99)-(daysTo(b.d)??99))||(b.p-a.p)||a.n.localeCompare(b.n,'fr'));if(!its.length)return'';return `<h2>${t} <small>${its.length}</small></h2>`+its.map(rowHTML).join('')}).join('')||`<p class="empty">${stock.length?'Aucun produit ne correspond.':'Aucun produit pour l’instant.'}</p>`;
+ $('log').innerHTML=journal.slice(0,25).map(j=>`<li>${esc(stamp(j.t))} · ${esc(j.txt)}</li>`).join('')||'<li>Rien pour l’instant.</li>';
+}
+function rowHTML(s){
+ const dd=daysTo(s.d);const dtxt=s.d?(dd<0?`date dépassée (${fmtD(s.d)})`:dd===0?'à consommer aujourd’hui':dd<=3?`à consommer d’ici ${dd} j (${fmtD(s.d)})`:`date ${fmtD(s.d)}`):'';
+ const sub=[s.qty,s.note].filter(Boolean).map(esc).join(' · ');
+ const ed=open===s.id?`<div class="ed">
+  <div class="full lvls">${Object.entries(LV).map(([k,v])=>`<button type="button" class="l-${k}" data-lvl="${k}" aria-pressed="${s.lvl===k}">${v}</button>`).join('')}</div>
+  <div><label for="e-q">Quantité</label><input id="e-q" data-f="qty" value="${esc(s.qty)}" placeholder="ex. 3, ≈200 g"></div>
+  <div><label for="e-d">Date limite (DLC/DDM)</label><input id="e-d" type="date" data-f="d" value="${esc(s.d)}"></div>
+  <div><label for="e-z">Zone</label><select id="e-z" data-f="zone">${ZONES.map(([z,t])=>`<option value="${z}"${s.zone===z?' selected':''}>${t}</option>`).join('')}</select></div>
+  <div><label for="e-n">Note</label><input id="e-n" data-f="note" value="${esc(s.note)}"></div>
+  <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn acc" data-act="buy">Ajouter aux courses</button><button type="button" class="btn gh" data-act="del">Supprimer</button><button type="button" class="btn gh" data-act="close">Fermer</button></div>
+ </div>`:'';
+ return `<div class="row" data-id="${esc(s.id)}"><div class="rh"><span class="dot l-${esc(s.lvl)}"></span><span class="nm">${esc(s.n)}${dtxt?`<small class="${dd!=null&&dd<=3?'late':''}">${esc(dtxt)}</small>`:''}${sub?`<small>${sub}</small>`:''}</span>
+ <button type="button" class="ic" data-act="prio" aria-pressed="${!!s.p}" aria-label="À finir en priorité" title="À finir en priorité">★</button>
+ <button type="button" class="lv l-${esc(s.lvl)}" data-act="cycle" aria-label="Niveau : ${LV[s.lvl]||''}, toucher pour changer">${LV[s.lvl]||'?'}</button>
+ <button type="button" class="ic" data-act="edit" aria-expanded="${open===s.id}" aria-label="Modifier ${esc(s.n)}">✎</button></div>${ed}</div>`;
+}
+const CYC={ok:'low',low:'none',none:'ok',unk:'ok'};
+$('v-stock').addEventListener('click',e=>{
+ const f=e.target.closest('[data-sf]');if(f){sFilter=f.dataset.sf;renderStock();return}
+ const row=e.target.closest('.row');if(!row)return;const s=stock.find(x=>x.id===row.dataset.id);if(!s)return;
+ const lv=e.target.closest('[data-lvl]');if(lv){const l=lv.dataset.lvl;putStock({...s,lvl:l},`${s.n} : ${LV[l]}`);return}
+ const a=e.target.closest('[data-act]')?.dataset.act;
+ if(a==='cycle'){const l=CYC[s.lvl]||'ok';putStock({...s,lvl:l},`${s.n} : ${LV[l]}`)}
+ else if(a==='prio'){putStock({...s,p:!s.p},`${s.n} : ${s.p?'retiré des priorités':'à finir en priorité'}`)}
+ else if(a==='edit'||a==='close'){open=open===s.id?null:s.id;renderStock();if(open)row.scrollIntoView({block:'nearest'})}
+ else if(a==='del'){if(row.dataset.arm){open=null;delStock(s.id,`${s.n} supprimé du stock`)}else{row.dataset.arm=1;e.target.textContent='Confirmer la suppression'}}
+ else if(a==='buy'){addCourse(s.n,'',RAY[s.zone]||'Épicerie')}
+});
+$('v-stock').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const row=e.target.closest('.row');const s=stock.find(x=>x.id===row?.dataset.id);if(!s)return;const v=e.target.value.trim();if((s[f]||'')===v)return;putStock({...s,[f]:v},`${s.n} : ${f==='qty'?'quantité '+(v||'effacée'):f==='d'?'date limite '+(v?fmtD(v):'effacée'):f==='zone'?'déplacé vers '+ZN[v]:'note modifiée'}`)});
+$('sq').addEventListener('input',renderStock);
+$('sa-z').innerHTML=ZONES.map(([z,t])=>`<option value="${z}">${t}</option>`).join('');
+$('sadd').addEventListener('submit',e=>{e.preventDefault();const n=$('sa-n').value.trim();if(!n)return;let id=slug(n);if(stock.some(s=>s.id===id))id+='-'+Date.now().toString(36);putStock({id,n,zone:$('sa-z').value,lvl:'ok',qty:'',d:'',p:false,note:''},`${n} ajouté (${ZN[$('sa-z').value]})`);$('sa-n').value='';open=id;toast(n+' ajouté : touche ✎ pour sa date')});
+// ---------- COURSES
+const RORDER=['Fruits et légumes','Frais','Surgelés','Épicerie','Autre'];
+function guessRay(x){const s=findStock(x);if(s)return RAY[s.zone];const n=norm(x);if(/surgele/.test(n))return'Surgelés';if(/poulet|boeuf|porc|chipolata|lardon|jambon|bacon|chorizo|saumon|colin|crevette|cabillaud|oeuf|lait|creme|beurre|fromage|parmesan|comte|cheddar|emmental|mozzarella|burrata|reblochon|mascarpone|yaourt|skyr|kefir|pate feuilletee|pate brisee/.test(n))return'Frais';if(/pomme|poire|banane|ananas|mangue|kiwi|peche|nectarine|framboise|myrtille|citron|carotte|courgette|aubergine|poivron|brocoli|champignon|oignon|echalote|\bail\b|gingembre|poireau|patate|tomate$|figue|betterave|thym|epinard|salade|persil|coriandre/.test(n))return'Fruits et légumes';return'Épicerie'}
+function addCourse(n,qty,ray,silent){const k=norm(n);const ex=courses.find(c=>norm(c.n)===k&&!c.done);if(ex){if(!silent)toast(n+' est déjà sur la liste');return false}putCourse({id:slug(n)+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,qty:qty||'',ray:ray||guessRay(n),done:false},silent?null:`Courses : ${n} ajouté`);if(!silent)toast(n+' ajouté aux courses');return true}
+function prepList(){const sh=shopState();const add=[...sh.none,...sh.essLow];let k=0;add.forEach(s=>{if(addCourse(s.n,'',RAY[s.zone],true))k++});log(`Courses : liste préparée automatiquement (${k} article(s))`);toast(k?k+' article(s) ajouté(s) à la liste':'La liste contient déjà tout le nécessaire')}
+function renderCourses(){
+ const todo=courses.filter(c=>!c.done).length;
+ $('clist').innerHTML=courses.length?RORDER.map(r=>{const its=courses.filter(c=>(RORDER.includes(c.ray)?c.ray:'Autre')===r).sort((a,b)=>(a.done-b.done)||a.n.localeCompare(b.n,'fr'));if(!its.length)return'';return `<h2>${r} <small>${its.filter(c=>!c.done).length}</small></h2>`+its.map(c=>`<div class="ci${c.done?' done':''}" data-id="${esc(c.id)}"><input type="checkbox" id="c-${esc(c.id)}" ${c.done?'checked':''} aria-label="Acheté : ${esc(c.n)}"><label class="nm" for="c-${esc(c.id)}">${esc(c.n)}${c.qty?`<small>${esc(c.qty)}</small>`:''}</label>${c.done?`<button type="button" class="btn gh" data-act="tostock">Mettre au stock</button>`:''}<button type="button" class="ic" data-act="rm" aria-label="Retirer ${esc(c.n)}">✕</button></div>`).join('')}).join(''):'<p class="empty">La liste est vide. Touche « Préparer la liste automatiquement » ou ajoute un article.</p>';
+ const inList=new Set(courses.filter(c=>!c.done).map(c=>norm(c.n)));
+ const sug=stock.filter(s=>(s.lvl==='none'||s.lvl==='low')&&!inList.has(norm(s.n))).sort((a,b)=>rank(a.lvl)-rank(b.lvl));
+ $('csug').innerHTML=sug.map(s=>`<button type="button" data-sug="${esc(s.id)}">+ ${esc(s.n)}${s.lvl==='none'?' (épuisé)':''}</button>`).join('')||'<p class="empty">Rien d’épuisé pour l’instant.</p>';
+ $('t-courses').innerHTML='Courses'+(todo?` <b>${todo}</b>`:'');
+}
+$('cprep').addEventListener('click',prepList);
+$('v-courses').addEventListener('click',e=>{
+ const sg=e.target.closest('[data-sug]');if(sg){const s=stock.find(x=>x.id===sg.dataset.sug);if(s)addCourse(s.n,'',RAY[s.zone]);return}
+ const row=e.target.closest('.ci');if(!row)return;const c=courses.find(x=>x.id===row.dataset.id);if(!c)return;const a=e.target.closest('[data-act]')?.dataset.act;
+ if(a==='rm'){delCourses([c.id],`Courses : ${c.n} retiré`)}
+ else if(a==='tostock'){const s=findStock(c.n);const zone=s?s.zone:({'Frais':'frigo','Surgelés':'congel','Fruits et légumes':'fl'}[c.ray]||'plac');const it=s?{...s,lvl:'ok',qty:c.qty||'',d:''}:{id:slug(c.n),n:c.n,zone,lvl:'ok',qty:c.qty||'',d:'',p:false,note:''};putStock(it,`${c.n} reçu et mis au stock${c.qty?' ('+c.qty+')':''}`);delCourses([c.id]);open=it.id;toast(c.n+' mis au stock : ajoute sa date dans Stock')}
+});
+$('v-courses').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;const row=e.target.closest('.ci');const c=courses.find(x=>x.id===row?.dataset.id);if(c)putCourse({...c,done:e.target.checked},`Courses : ${c.n} ${e.target.checked?'acheté':'décoché'}`)});
+$('cadd').addEventListener('submit',e=>{e.preventDefault();const n=$('ca-n').value.trim();if(!n)return;addCourse(n,$('ca-q').value.trim());$('ca-n').value='';$('ca-q').value=''});
+$('ccopy').addEventListener('click',async()=>{const t=RORDER.map(r=>{const its=courses.filter(c=>!c.done&&(RORDER.includes(c.ray)?c.ray:'Autre')===r);return its.length?r.toUpperCase()+'\n'+its.map(c=>'- '+c.n+(c.qty?' ('+c.qty+')':'')).join('\n'):''}).filter(Boolean).join('\n\n');if(!t)return toast('Rien à copier');try{await navigator.clipboard.writeText('COURSES FOOD LAB\n\n'+t);toast('Liste copiée')}catch(err){toast('Copie refusée par le navigateur')}});
+$('cclear').addEventListener('click',()=>{const d=courses.filter(c=>c.done);if(!d.length)return toast('Aucun article coché');delCourses(d.map(c=>c.id));log(`Courses : ${d.length} article(s) coché(s) retiré(s)`);toast(d.length+' article(s) retiré(s)')});
+// ---------- ROUTING & INIT
+const VIEWS=['cuisiner','stock','courses','reglages'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cuisiner';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-current',x===v?'page':'false')});renderAll()}
+addEventListener('hashchange',route);
+let pending=false;
+function renderAll(){const a=document.activeElement;if(a&&a.closest&&a.closest('.ed')&&/INPUT|SELECT/.test(a.tagName)){pending=true;return}pending=false;renderAlerts();renderGen();renderStock();renderCourses();renderSettings()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)renderAll()},0));
+loadDay();
+const UI=S.load('ui',{});if(UI.G&&UI.day===today())G={...G,props:UI.G.props||null,detail:UI.G.detail||null,style:UI.G.style||null,busy:false};
+addEventListener('pagehide',()=>S.save('ui',{day:today(),G:{act:G.act,h:G.h,meal:G.meal,guess:G.guess,actTouched:G.actTouched,props:G.props,detail:G.detail&&G.detail.r?G.detail:null,style:G.style}}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dispatchEvent(new Event('pagehide'));else renderAll()});
+route();renderProps();if(G.detail)renderDetail();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// ---------- RÉGLAGES
+function renderSettings(){
+ const k=apiKey();$('keyState').textContent=k?`Clé enregistrée sur ce téléphone (…${k.slice(-4)}).`:'Aucune clé enregistrée : la génération de recettes est désactivée.';
+ let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}const m=new Date().toISOString().slice(0,7);
+ $('cost').textContent=c.m===m?`${c.n} demande${c.n>1?'s':''} ce mois-ci, environ ${(c.usd*0.95).toFixed(2).replace('.',',')} € (estimation d’après les tokens).`:'Aucune demande ce mois-ci.';
+}
+$('keySave').addEventListener('click',()=>{const v=$('keyIn').value.trim();if(!/^sk-ant-/.test(v))return toast('Une clé Claude commence par sk-ant-');try{localStorage.setItem('fl-key',v)}catch(e){}$('keyIn').value='';toast('Clé enregistrée');renderSettings()});
+$('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
+$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+$('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}
+ const arr=Array.isArray(d)?d:d.stock;if(!Array.isArray(arr)||!arr.every(s=>s&&typeof s.n==='string'&&typeof s.zone==='string'))return toast('Code non reconnu');
+ const clean=s=>({id:String(s.id||slug(s.n)),n:String(s.n).slice(0,80),zone:ZN[s.zone]?s.zone:'plac',lvl:LV[s.lvl]?s.lvl:'unk',qty:String(s.qty||'').slice(0,60),d:/^\d{4}-\d{2}-\d{2}$/.test(s.d||'')?s.d:'',p:!!s.p,note:String(s.note||'').slice(0,120),upd:s.upd||now()});
+ stock=arr.map(clean);S.save('stock',stock);
+ if(Array.isArray(d.courses)){courses=d.courses.filter(c=>c&&typeof c.n==='string').map(c=>({id:String(c.id||slug(c.n)+Date.now()),n:String(c.n).slice(0,80),qty:String(c.qty||''),ray:String(c.ray||guessRay(c.n)),done:!!c.done}));S.save('courses',courses)}
+ if(Array.isArray(d.repas)){repas=d.repas.slice(0,200);S.save('repas',repas)}
+ log(`Import : ${stock.length} produits chargés`);$('impTxt').value='';toast(stock.length+' produits importés');location.hash='cuisiner';renderAll()});
