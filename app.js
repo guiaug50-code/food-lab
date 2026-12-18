@@ -114,7 +114,7 @@ function urgent(){return stock.filter(s=>s.lvl!=='none'&&((s.d&&daysTo(s.d)<=3)|
 function shopState(){const none=stock.filter(s=>s.lvl==='none');const low=stock.filter(s=>s.lvl==='low');const essOut=none.filter(s=>ESS.includes(norm(s.n)));const essLow=low.filter(s=>ESS.includes(norm(s.n)));const level=essOut.length>=2||none.length>=4?'now':(essOut.length+essLow.length>=6||none.length+low.length>=12)?'soon':'';return{none,low,essOut,essLow,level}}
 function planLeft(){return plan&&Array.isArray(plan.items)?plan.items.filter(x=>!x.done):[]}
 function renderAlerts(){
- let h='';const u=urgent();
+ let h=askYesterday();const u=urgent();
  if(u.length)h+=`<div class="alert dlc"><b>À finir vite</b>${u.slice(0,5).map(s=>{const d=daysTo(s.d);return esc(s.n)+(d==null?'':d<0?' (date dépassée, vérifie)':d===0?' (aujourd’hui)':d===1?' (demain)':` (${d} j)`)}).join(' · ')}<div class="note" style="margin-top:4px">Les recettes les utiliseront en premier.</div></div>`;
  const left=planLeft().length,had=plan&&plan.items&&plan.items.length;
  const lvl=left===0&&(had||shopState().level)?'now':left===1?'soon':'';
@@ -123,33 +123,51 @@ function renderAlerts(){
  if(nx)h+=`<div class="alert info"><b>Prévu au menu : ${esc(nx.titre)}</b>${esc([nx.jour,nx.moment].filter(Boolean).join(' · '))}<br><button type="button" class="btn gh" data-go="plan" data-id="${esc(nx.id)}">Voir la recette</button></div>`;
  $('alerts').innerHTML=h;
 }
-$('alerts').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses';else if(b.dataset.go==='plan')openPlan(b.dataset.id)});
+$('alerts').addEventListener('click',e=>{const y=e.target.closest('[data-y]');if(y){const d=shift(-1),pl=planning[d.getDay()];setDay(d,y.dataset.y,pl.act,pl.h);toast('Noté, j’adapte les repas');renderAll();return}const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses';else if(b.dataset.go==='plan')openPlan(b.dataset.id)});
 // ---------- ACTIVITÉ / REPAS
 const ACTS=[['repos','Repos'],['basket','Entraînement basket'],['perso','Séance perso'],['match','Match']];
-const MEALS=[['pdj','Petit-déj'],['dej','Déjeuner'],['gouter','Goûter'],['diner','Dîner']];
-function defMeal(){const h=new Date().getHours()+new Date().getMinutes()/60;return h<10.5?'pdj':h<14.5?'dej':h<17.5?'gouter':'diner'}
-function defAct(){const d=new Date().getDay();return d===2||d===5?{act:'basket',h:'20:30',guess:true}:{act:'repos',h:'',guess:true}}
-function loadDay(){const d=days[today()];if(d){G.act=d.act;G.h=d.h||'';G.guess=false}}
-function saveDay(){G.guess=false;days[today()]={act:G.act,h:G.h||'',upd:now()};const ks=Object.keys(days).sort();while(ks.length>60)delete days[ks.shift()];S.save('jours',days)}
-function actLabel(){if(G.act==='repos')return'Repos';const l=ACTS.find(a=>a[0]===G.act)[1];return l+(G.h?' à '+G.h:'')+(G.guess?' ?':'')}
-function actNote(){if(G.act==='repos')return'';let t=G.guess?'Mardi et vendredi : entraînement supposé, touche le résumé pour corriger. ':'';if(G.h){const [hh,mm]=G.h.split(':').map(Number);const diff=hh+mm/60-(new Date().getHours()+new Date().getMinutes()/60);t+=diff>3?'Repas complet et digeste maintenant.':diff>1?'Repas léger et facile à digérer.':diff>-0.5?'Séance imminente : petite collation simple.':'Après la séance : récupération, protéines et féculents.'}return t}
+const MEALS=[['pdj','Petit-déj'],['dej','Déjeuner'],['gouter','Goûter'],['diner','Dîner'],['recup','Après la séance']];
+// ---------- SÉANCES : planning hebdo + exceptions du jour (annulée, sautée, rattrapage)
+const DEFPLAN={2:{act:'basket',h:'20:30'},5:{act:'basket',h:'20:30'}};
+let planning=S.load('planning',DEFPLAN);
+const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const shift=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
+const ST={prevu:'prévue',fait:'faite',annule:'annulée',saute:'sautée',rattrapage:'rattrapage',change:'modifiée'};
+function dayOf(d){const k=dkey(d),pl=planning[d.getDay()]&&planning[d.getDay()].act!=='repos'?planning[d.getDay()]:null,o=days[k];
+ if(o&&o.st){if(o.st==='annule'||o.st==='saute')return{act:'repos',h:'',st:o.st,pl};return{act:o.act||(pl&&pl.act)||'basket',h:o.h||(pl&&pl.h)||'',st:o.st,pl}}
+ return pl?{act:pl.act,h:pl.h||'',st:'prevu',pl}:{act:'repos',h:'',st:'',pl:null}}
+function setDay(d,st,act,h){const k=dkey(d);days[k]={st,act:act||'',h:h||'',upd:now()};const ks=Object.keys(days).sort();while(ks.length>90)delete days[ks.shift()];S.save('jours',days);log(`Séance du ${fmtD(k)} : ${ST[st]||st}`)}
+function syncAct(){const t=dayOf(new Date());G.act=t.act;G.h=t.h;G.st=t.st}
+function dayTxt(d,label){const x=dayOf(d);const nm=x.act==='repos'?'repos':ACTS.find(a=>a[0]===x.act)[1].toLowerCase()+(x.h?' à '+x.h:'');
+ const st=x.st==='annule'||x.st==='saute'?`pas de séance (${x.pl?ACTS.find(a=>a[0]===x.pl.act)[1].toLowerCase()+' : ':''}séance ${ST[x.st]})`:x.st==='rattrapage'?nm+' (séance de rattrapage)':x.st==='prevu'?nm+' (prévue)':x.st?nm+' ('+ST[x.st]+')':nm;
+ return `${label} ${DAYN[d.getDay()]} ${d.getDate()}/${d.getMonth()+1} : ${st}`}
+const hm=(h,dh)=>{const [a,b]=h.split(':').map(Number);let m=a*60+b+dh*60;m=Math.max(0,Math.min(23*60+59,Math.round(m/15)*15));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function evening(){syncAct();if(G.act==='repos'||!G.h)return null;const s=+G.h.split(':')[0];if(s<17)return null;return{gouter:hm(G.h,-4),diner:hm(G.h,-2),recup:hm(G.h,1.75)}}
+function defMeal(){syncAct();const n=new Date(),h=n.getHours()+n.getMinutes()/60;if(G.act!=='repos'&&G.h){const s=G.h.split(':').map(Number),sh=s[0]+s[1]/60;if(h>=sh-0.5&&h<sh+4)return'recup'}return h<10.5?'pdj':h<14.5?'dej':h<17.5?'gouter':'diner'}
+function orgaTxt(){const e=evening();if(!e)return'';return`Ce soir ${ACTS.find(a=>a[0]===G.act)[1].toLowerCase()} à ${G.h}${G.st==='rattrapage'?' (rattrapage)':''} : goûter renforcé vers ${e.gouter}, dîner léger vers ${e.diner}, collation de récup vers ${e.recup}.`}
+function askYesterday(){const y=shift(-1),k=dkey(y),pl=planning[y.getDay()];if(!pl||pl.act==='repos'||(days[k]&&days[k].st))return'';return `<div class="alert info"><b>Hier, ${ACTS.find(a=>a[0]===pl.act)[1].toLowerCase()} à ${esc(pl.h)} : ça s’est passé comment ?</b><div class="chipset" style="margin-top:6px"><button type="button" class="chip" data-y="fait">Fait</button><button type="button" class="chip" data-y="annule">Annulé</button><button type="button" class="chip" data-y="saute">Je l’ai sauté</button></div></div>`}
 const WHO={g:'Guillaume seul',ge:'Guillaume et Elisa',e:'Elisa seule'};
 function who(){const w=S.load('who','g');return WHO[w]?w:'g'}
 function renderGen(){
- if(!G.act){const d=defAct();G.act=d.act;G.h=d.h;G.guess=d.guess}
- if(!G.meal)G.meal=defMeal();
- $('ctx').textContent=[actLabel(),MEALS.find(m=>m[0]===G.meal)[1],WHO[who()]].join(' · ');
- $('act').innerHTML=ACTS.map(([k,t])=>`<button type="button" class="chip" data-act="${k}" aria-pressed="${G.act===k}">${t}</button>`).join('');
+ syncAct();if(!G.meal||(G.meal==='recup'&&G.act==='repos'))G.meal=defMeal();
+ const ml=MEALS.filter(m=>m[0]!=='recup'||G.act!=='repos');
+ $('ctx').textContent=[ml.find(m=>m[0]===G.meal)[1],WHO[who()]].join(' · ');
+ const pl=planning[new Date().getDay()],hasPl=pl&&pl.act!=='repos';
+ const opts=hasPl?[['prevu','Séance prévue'],['annule','Annulée'],['saute','Sautée']]:[['','Pas de séance'],['rattrapage','Séance de rattrapage']];
+ const cur=G.st==='fait'||G.st==='change'?'prevu':G.st;
+ $('act').innerHTML=opts.map(([k,t])=>`<button type="button" class="chip" data-st="${k}" aria-pressed="${cur===k}">${t}</button>`).join('');
  $('actTime').hidden=G.act==='repos';$('actH').value=G.h||'';
- $('actNote').textContent=actNote();$('actNote').hidden=!actNote();
- $('meal').innerHTML=MEALS.map(([k,t])=>`<button type="button" class="chip" data-meal="${k}" aria-pressed="${G.meal===k}">${t}</button>`).join('');
+ $('actNote').textContent=orgaTxt();$('actNote').hidden=!orgaTxt();
+ $('meal').innerHTML=ml.map(([k,t])=>`<button type="button" class="chip" data-meal="${k}" aria-pressed="${G.meal===k}">${t}</button>`).join('');
  $('who').innerHTML=Object.entries(WHO).map(([k,t])=>`<button type="button" class="chip" data-who="${k}" aria-pressed="${who()===k}">${t}</button>`).join('');
  $('stocklist').innerHTML=stock.filter(s=>s.lvl!=='none').map(s=>`<option value="${esc(s.n)}">`).join('');
  $('go').disabled=!!G.busy;$('go').textContent=G.busy==='list'?'Je cherche des idées…':'Générer des recettes';
 }
 $('who').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b)return;S.save('who',b.dataset.who);renderGen()});
-$('act').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;G.act=b.dataset.act;if(G.act==='repos')G.h='';else if(!G.h)G.h=G.act==='basket'?'20:30':'';saveDay();renderGen()});
-$('actH').addEventListener('change',e=>{G.h=e.target.value;saveDay();renderGen()});
+$('act').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const st=b.dataset.st,t=new Date();
+ if(st===''){delete days[dkey(t)];S.save('jours',days)}else if(st==='prevu'){delete days[dkey(t)];S.save('jours',days)}else if(st==='rattrapage')setDay(t,'rattrapage','basket','20:30');else setDay(t,st);
+ G.meal=null;renderAll()});
+$('actH').addEventListener('change',e=>{const t=new Date(),x=dayOf(t);setDay(t,x.st==='rattrapage'?'rattrapage':'change',x.act,e.target.value);G.meal=null;renderAll()});
 
 $('meal').addEventListener('click',e=>{const b=e.target.closest('[data-meal]');if(!b)return;G.meal=b.dataset.meal;renderGen()});
 // ---------- CONTEXTE POUR CLAUDE
@@ -158,13 +176,15 @@ function context(){
  const L=s=>{const d=daysTo(s.d);return `- ${s.n} (${ZN[s.zone]||s.zone}) : ${LV[s.lvl]}${s.qty?', '+s.qty:''}${s.d?`, date limite ${fmtD(s.d)}${d<0?' (DÉPASSÉE)':d<=3?' (PROCHE)':''}`:''}${s.p?', À FINIR EN PRIORITÉ':''}`};
  const have=stock.filter(s=>s.lvl==='ok'||s.lvl==='low'),ver=stock.filter(s=>s.lvl==='unk'),out=stock.filter(s=>s.lvl==='none');
  const w=who(),meal=MEALS.find(m=>m[0]===G.meal)[1];
- const act=G.act==='repos'?'Repos (pas de séance aujourd’hui).':`${ACTS.find(a=>a[0]===G.act)[1]}${G.h?' à '+G.h:''} aujourd’hui${G.guess?' (habitude, non confirmée)':''}. Heure actuelle : ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`;
+ syncAct();const act=[dayTxt(shift(-2),'avant-hier'),dayTxt(shift(-1),'hier'),dayTxt(new Date(),'AUJOURD’HUI'),dayTxt(shift(1),'demain')].join('\n')+`\nHeure actuelle : ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`;const ev=evening();
  const fav=R.filter(r=>r[4]&&/\/10/.test(r[4])).map(r=>`${r[0]} ${r[1]} — ${r[4]}`).join('\n');
  const carnet=R.filter(r=>r[2]==='c'||r[2]==='a').map(r=>`${r[0]} ${r[1]}`).join(' ; ');
  return `Tu es le cuisinier de Food Lab, l'assistant cuisine d'un foyer en France. Réponds en français.
 REPAS : ${meal}. POUR : ${PORT[w]}.
-ACTIVITÉ DU JOUR (Guillaume, basketteur) : ${act}
-Adapte au moment de la séance : avant (environ 3 h avant) repas digeste riche en féculents, modéré en gras et fibres ; juste avant, collation simple ; après, récupération avec protéines et féculents et de l'eau. Jour de repos : repas équilibré. Ne donne aucun calcul de calories et aucun conseil médical.
+ACTIVITÉ SPORTIVE DE GUILLAUME (basketteur) — sers-t'en pour adapter les quantités et les sources d'énergie, sans en faire un long discours :
+${act}
+RÈGLES D'ADAPTATION : jour de séance ou de match (rattrapage compris) : féculents plus généreux (complets loin de la séance, plus simples et digestes près de la séance), protéine à chaque repas, gras et fibres modérés dans les 3 h avant, hydratation. Jour de repos ou séance annulée ou sautée : féculents modérés, plus de légumes, protéines normales. Lendemain de séance ou de match : repas de récupération (protéines, féculents, fruits et légumes riches en eau). Veille de match : dîner digeste avec un peu plus de féculents.
+${ev?`ORGANISATION CE SOIR (séance à ${G.h}) : déjeuner complet ; goûter renforcé vers ${ev.gouter} (féculent + laitage ou protéine + fruit) ; dîner léger et digeste vers ${ev.diner} (féculents, protéine maigre, peu de gras et de fibres) ; collation de récupération vers ${ev.recup}, prête en moins de 10 minutes (laitage ou protéine + féculent + fruit, et boire). Si le repas demandé est le dîner, c'est le dîner léger d'avant séance ; si c'est « Après la séance », c'est la collation de récupération.\n`:''}Ne donne aucun calcul de calories et aucun conseil médical.
 OBJECTIFS PERMANENTS, toujours les deux à la fois : 1) DIÉTÉTIQUE : assiettes équilibrées (légumes ou fruits à chaque repas, protéine de qualité, féculents ajustés à l'activité), cuissons légères, peu de friture et de sucre ajouté ; 2) ORIGINALITÉ : associations nouvelles, épices et cuisines du monde, textures, sans répéter les derniers repas. Le tout reste gourmand et dans ses goûts.
 PROFILS : Guillaume aime le gourmand et le sucré-salé, les textures et les sauces ; il a un mini-four et aime les préparations à l'avance et les portions individuelles. Elisa : au petit-déjeuner, pas de citron, banane, chocolat ni fruits chauds (ce ne sont pas des exclusions générales). Aucune allergie connue.
 STOCK DISPONIBLE (déclaré, quantités approximatives) :
@@ -288,7 +308,7 @@ const RORDER=['Fruits et légumes','Frais','Surgelés','Épicerie','Autre'];
 function guessRay(x){const s=findStock(x);if(s)return RAY[s.zone];const n=norm(x);if(/surgele/.test(n))return'Surgelés';if(/poulet|boeuf|porc|chipolata|lardon|jambon|bacon|chorizo|saumon|colin|crevette|cabillaud|oeuf|lait|creme|beurre|fromage|parmesan|comte|cheddar|emmental|mozzarella|burrata|reblochon|mascarpone|yaourt|skyr|kefir|pate feuilletee|pate brisee/.test(n))return'Frais';if(/pomme|poire|banane|ananas|mangue|kiwi|peche|nectarine|framboise|myrtille|citron|carotte|courgette|aubergine|poivron|brocoli|champignon|oignon|echalote|\bail\b|gingembre|poireau|patate|tomate$|figue|betterave|thym|epinard|salade|persil|coriandre/.test(n))return'Fruits et légumes';return'Épicerie'}
 function addCourse(n,qty,ray,silent,extra){const k=norm(n);const ex=courses.find(c=>norm(c.n)===k&&!c.done);if(ex){if(!silent)toast(n+' est déjà sur la liste');return false}putCourse({id:slug(n)+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,qty:qty||'',ray:ray||guessRay(n),done:false,...(extra||{})},silent?null:`Courses : ${n} ajouté`);if(!silent)toast(n+' ajouté aux courses');return true}
 const DAYN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
-function nextDays(k){const out=[];for(let i=0;i<k;i++){const d=new Date();d.setDate(d.getDate()+i);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const r=days[key];const dw=d.getDay();const a=r?(r.act==='repos'?'repos':ACTS.find(x=>x[0]===r.act)[1]+(r.h?' à '+r.h:'')):(dw===2||dw===5?'entraînement basket à 20:30 (habitude)':'repos (supposé)');out.push(`${i===0?'aujourd’hui ':''}${DAYN[dw]} ${d.getDate()}/${d.getMonth()+1} : ${a}`)}return out}
+function nextDays(k){const out=[];for(let i=0;i<k;i++){const d=shift(i);let t=dayTxt(d,i===0?'aujourd’hui':'');const x=dayOf(d);if(x.act!=='repos'&&x.h&&+x.h.split(':')[0]>=17)t+=` → soir de séance : goûter renforcé vers ${hm(x.h,-4)}, dîner léger vers ${hm(x.h,-2)}, collation de récup après`;out.push(t)}return out}
 let planN=S.load('planN',5),planBusy=false,planErr='';
 async function prepList(){
  if(!apiKey()){planErr='Ajoute d’abord ta clé API Claude dans Réglages.';return renderCourses()}
@@ -299,6 +319,7 @@ DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîner
 JOURS À VENIR ET ACTIVITÉ :
 ${nextDays(Math.ceil(planN/1.5)+1).join('\n')}
 RÈGLES :
+- Les soirs de séance, le dîner prévu est le dîner léger d'avant séance ; ajoute aussi à la liste de quoi faire le goûter renforcé et la collation de récupération de ces soirs-là (sans les compter dans le nombre de repas).
 - Les deux objectifs permanents (diététique et originalité) s'appliquent à chaque repas. Varie protéines, légumes et cuisines d'un repas à l'autre. Adapte chaque repas à l'activité du jour.
 - Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().map(s=>s.n).join(', ')+')':''}.
 - La liste ne contient QUE ce qu'il faut acheter pour cuisiner ces repas, en quantités totales réalistes pour les portions. Ne rachète pas un produit simplement parce qu'il est épuisé : seulement s'il sert à ces repas.
@@ -347,21 +368,23 @@ addEventListener('hashchange',route);
 let pending=false;
 function renderAll(){const a=document.activeElement;if(a&&a.closest&&a.closest('.ed')&&/INPUT|SELECT/.test(a.tagName)){pending=true;return}pending=false;renderAlerts();renderGen();renderStock();renderCourses();renderSettings()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)renderAll()},0));
-loadDay();
+syncAct();
 const UI=S.load('ui',{});if(UI.G&&UI.day===today())G={...G,props:UI.G.props||null,detail:UI.G.detail||null,busy:false};
-addEventListener('pagehide',()=>S.save('ui',{day:today(),G:{act:G.act,h:G.h,meal:G.meal,guess:G.guess,actTouched:G.actTouched,props:G.props,detail:G.detail&&G.detail.r?G.detail:null}}));
+addEventListener('pagehide',()=>S.save('ui',{day:today(),G:{meal:G.meal,props:G.props,detail:G.detail&&G.detail.r?G.detail:null}}));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dispatchEvent(new Event('pagehide'));else renderAll()});
 route();renderProps();if(G.detail)renderDetail();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // ---------- RÉGLAGES
-function renderSettings(){
+function renderPlanning(){$('wplan').innerHTML=[1,2,3,4,5,6,0].map(d=>{const p=planning[d]||{act:'repos',h:''};return `<div class="wp"><span>${DAYN[d].charAt(0).toUpperCase()+DAYN[d].slice(1)}</span><select data-wd="${d}" aria-label="Activité du ${DAYN[d]}">${ACTS.map(([k,t])=>`<option value="${k}"${p.act===k?' selected':''}>${t.replace('Entraînement basket','Basket')}</option>`).join('')}</select><input type="time" data-wh="${d}" value="${esc(p.h||'')}" aria-label="Heure du ${DAYN[d]}" ${p.act==='repos'?'hidden':''}></div>`}).join('')}
+$('wplan').addEventListener('change',e=>{const d=e.target.dataset.wd??e.target.dataset.wh;if(d==null)return;const p={...(planning[d]||{act:'repos',h:''})};if(e.target.dataset.wd!=null){p.act=e.target.value;if(p.act!=='repos'&&!p.h)p.h=p.act==='basket'?'20:30':'18:00'}else p.h=e.target.value;planning={...planning,[d]:p};S.save('planning',planning);log('Planning sportif modifié');renderAll()});
+function renderSettings(){renderPlanning();
  const k=apiKey();$('keyState').textContent=k?`Clé enregistrée sur ce téléphone (…${k.slice(-4)}).`:'Aucune clé enregistrée : la génération de recettes est désactivée.';
  let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}const m=new Date().toISOString().slice(0,7);
  $('cost').textContent=c.m===m?`${c.n} demande${c.n>1?'s':''} ce mois-ci, environ ${(c.usd*0.95).toFixed(2).replace('.',',')} € (estimation d’après les tokens).`:'Aucune demande ce mois-ci.';
 }
 $('keySave').addEventListener('click',()=>{const v=$('keyIn').value.trim();if(!/^sk-ant-/.test(v))return toast('Une clé Claude commence par sk-ant-');try{localStorage.setItem('fl-key',v)}catch(e){}$('keyIn').value='';toast('Clé enregistrée');renderSettings()});
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
-$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
 $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}
  const arr=Array.isArray(d)?d:d.stock;if(!Array.isArray(arr)||!arr.every(s=>s&&typeof s.n==='string'&&typeof s.zone==='string'))return toast('Code non reconnu');
  const clean=s=>({id:String(s.id||slug(s.n)),n:String(s.n).slice(0,80),zone:ZN[s.zone]?s.zone:'plac',lvl:LV[s.lvl]?s.lvl:'unk',qty:String(s.qty||'').slice(0,60),d:/^\d{4}-\d{2}-\d{2}$/.test(s.d||'')?s.d:'',p:!!s.p,note:String(s.note||'').slice(0,120),upd:s.upd||now()});

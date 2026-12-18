@@ -110,6 +110,8 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 .ci .q{color:var(--soft);font-weight:400}
 .ci .nm small{font-size:12px}
 #plan .ci .btn{min-height:36px;padding:0 12px}
+.wp{display:grid;grid-template-columns:90px minmax(0,1fr) 110px;gap:8px;align-items:center;margin-bottom:6px}
+.wp input[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.on{opacity:1}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -126,7 +128,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 <section id="v-cuisiner" hidden>
  <div class="gen">
   <details id="opts"><summary><span id="ctx"></span><span class="mod">Modifier</span></summary>
-   <label class="t">Activité du jour</label><div class="chipset" id="act"></div>
+   <label class="t">Séance du jour</label><div class="chipset" id="act"></div>
    <div id="actTime" hidden><label class="t" for="actH">Heure de la séance</label><input id="actH" type="time"></div>
    <label class="t">Repas</label><div class="chipset" id="meal"></div>
    <label class="t">Pour qui ?</label><div class="chipset" id="who"></div>
@@ -160,6 +162,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
  <div class="bar"><button class="btn gh" id="ccopy">Copier la liste</button><button class="btn gh" id="cclear">Retirer les articles cochés</button></div>
 </section>
 <section id="v-reglages" hidden>
+ <div class="card"><h2>Mon planning sportif</h2><p class="note" style="margin-top:0">L’appli s’en sert toute seule pour adapter les quantités et l’organisation des repas. Une séance annulée, sautée ou rattrapée se signale d’un geste dans Cuisiner → Modifier.</p><div id="wplan"></div></div>
  <div class="card"><h2>Clé API Claude</h2>
   <p id="keyState" class="note" style="margin-top:0"></p>
   <input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-…" aria-label="Clé API Claude">
@@ -173,7 +176,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v1.1 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v1.2 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>
