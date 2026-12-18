@@ -112,6 +112,8 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 #plan .ci .btn{min-height:36px;padding:0 12px}
 .wp{display:grid;grid-template-columns:90px minmax(0,1fr) 110px;gap:8px;align-items:center;margin-bottom:6px}
 .wp input[hidden]{display:none}
+.scan{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;font-weight:700;font-size:17px;border-radius:14px;cursor:pointer}
+.paste{margin:4px 0 12px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.on{opacity:1}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -142,6 +144,9 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
  <div id="detail"></div>
 </section>
 <section id="v-stock" hidden>
+ <label class="btn acc scan" for="tkFile">Scanner un ticket de caisse</label><input id="tkFile" type="file" accept="image/*,application/pdf" multiple hidden>
+ <details class="paste"><summary>Ou coller le mail d’une commande drive</summary><textarea id="tkTxt" placeholder="Colle ici le contenu du mail de confirmation"></textarea><div class="row2"><button type="button" class="btn" id="tkPaste">Lire la commande</button></div></details>
+ <div id="tk"></div>
  <div class="bar"><input id="sq" type="search" placeholder="Chercher un produit…" aria-label="Chercher un produit"></div>
  <div class="chipset" id="sf" style="margin-bottom:8px"></div>
  <div id="slist"></div>
@@ -176,7 +181,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v1.2 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v1.3 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>

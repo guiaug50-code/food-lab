@@ -7,10 +7,11 @@ const SCH_LIST=obj({recettes:{type:'array',items:obj({titre:STR,duree_min:{type:
 const SCH_RECIPE=obj({titre:STR,portions:STR,duree:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']}})},etapes:ARR,conseil_activite:STR,astuce:STR,conservation:STR});
 const RAYS=['Fruits et légumes','Frais','Surgelés','Épicerie'];
 const SCH_PLAN=obj({repas:{type:'array',items:obj({jour:STR,moment:STR,titre:STR,pourquoi:STR})},courses:{type:'array',items:obj({nom:STR,quantite:STR,rayon:{type:'string',enum:RAYS},pour:STR})}});
+const SCH_TICKET=obj({magasin:STR,articles:{type:'array',items:obj({ticket:STR,nom:STR,quantite:STR,zone:{type:'string',enum:['frigo','congel','fl','plac']},stock_id:STR,alimentaire:{type:'boolean'},conservation_jours:{type:'integer'}})}});
 function trackUsage(u){if(!u)return;const m=new Date().toISOString().slice(0,7);let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}if(c.m!==m)c={m,usd:0,n:0};c.usd+=(u.input_tokens||0)*PRICE_IN+(u.output_tokens||0)*PRICE_OUT;c.n++;try{localStorage.setItem('fl-cost',JSON.stringify(c))}catch(e){}}
-async function ask(prompt,schema){
+async function ask(prompt,schema,files){
  const client=new Anthropic({apiKey:apiKey(),dangerouslyAllowBrowser:true,maxRetries:2,timeout:120000});
- const r=await client.beta.messages.create({model:MODEL,max_tokens:16000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]});
+ const r=await client.beta.messages.create({model:MODEL,max_tokens:16000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:files&&files.length?[...files.map(f=>f.pdf?{type:'document',source:{type:'base64',media_type:'application/pdf',data:f.data}}:{type:'image',source:{type:'base64',media_type:'image/jpeg',data:f.data}}),{type:'text',text:prompt}]:prompt}]});
  trackUsage(r.usage);
  if(r.stop_reason==='refusal')throw{code:'refusal'};
  if(r.stop_reason==='max_tokens')throw{code:'trunc'};
@@ -392,3 +393,51 @@ $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').val
  if(Array.isArray(d.courses)){courses=d.courses.filter(c=>c&&typeof c.n==='string').map(c=>({id:String(c.id||slug(c.n)+Date.now()),n:String(c.n).slice(0,80),qty:String(c.qty||''),ray:String(c.ray||guessRay(c.n)),done:!!c.done}));S.save('courses',courses)}
  if(Array.isArray(d.repas)){repas=d.repas.slice(0,200);S.save('repas',repas)}
  log(`Import : ${stock.length} produits chargés`);$('impTxt').value='';toast(stock.length+' produits importés');location.hash='cuisiner';renderAll()});
+
+// ---------- TICKETS DE CAISSE / COMMANDES DRIVE
+let T={busy:false,err:'',items:null,mag:''};
+function readFile(f){return new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(f)})}
+async function prepFile(f){
+ if(f.type==='application/pdf'){if(f.size>20e6)throw{msg:'PDF trop lourd (20 Mo max)'};return{pdf:true,data:(await readFile(f)).split(',')[1]}}
+ const url=await readFile(f);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko({msg:'Image illisible : prends la photo en JPEG'});i.src=url});
+ const M=2000,k=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ return{data:c.toDataURL('image/jpeg',0.85).split(',')[1]};
+}
+async function scanTicket(files,text){
+ if(!apiKey()){T.err='Ajoute d’abord ta clé API Claude dans Réglages.';return renderTicket()}
+ T={busy:true,err:'',items:null,mag:''};renderTicket();
+ try{
+  const fs=[];for(const f of [...(files||[])].slice(0,5))fs.push(await prepFile(f));
+  const prompt=`Tu mets à jour le stock alimentaire d'un foyer à partir ${text?'du texte d’une commande ci-dessous':fs.length>1?'de ces photos ou fichiers (un même ticket ou une même commande en plusieurs parties)':'de ce ticket de caisse ou de cette commande drive'}.
+STOCK ACTUEL (id : nom) :
+${stock.map(s=>s.id+' : '+s.n).join('\n')}
+Pour chaque article acheté : « ticket » = libellé tel qu'écrit ; « nom » = nom simple et clair en français (ex. « Filets de poulet », pas de marque ni de code) ; « quantite » = quantité achetée lisible (ex. « 2 x 500 g ») ; « zone » = frigo, congel (surgelés), fl (fruits et légumes frais) ou plac (épicerie, placard) ; « stock_id » = id du produit correspondant dans le stock actuel s'il existe, sinon chaîne vide ; « alimentaire » = false pour hygiène, entretien, sacs, consignes, remises ; « conservation_jours » = durée de conservation typique après achat pour un produit frais (ex. viande 3, poisson 2, yaourt 20, salade 4), 0 pour épicerie, surgelés et produits stables.
+Regroupe les lignes identiques. Ignore totaux, remises et moyens de paiement. N'invente rien d'illisible.${text?'\n\nCOMMANDE :\n'+text.slice(0,20000):''}
+Réponds uniquement en JSON : {"magasin":"…","articles":[{"ticket":"…","nom":"…","quantite":"…","zone":"frigo","stock_id":"","alimentaire":true,"conservation_jours":3}]}`;
+  const r=await ask(prompt,SCH_TICKET,fs);
+  T.items=(r.articles||[]).filter(a=>a&&a.nom).map((a,i)=>({...a,i,on:a.alimentaire!==false}));T.mag=r.magasin||'';
+  if(!T.items.length)T.err='Je n’ai reconnu aucun article : reprends la photo bien à plat et éclairée.';
+ }catch(e){T.err=e&&e.msg?e.msg:errText(e)}
+ T.busy=false;renderTicket();
+}
+function renderTicket(){
+ const el=$('tk');
+ if(T.busy){el.innerHTML='<p class="wait">Je lis le ticket…</p>';return}
+ if(T.err){el.innerHTML=`<div class="alert info">${esc(T.err)}</div>`;return}
+ if(!T.items){el.innerHTML='';return}
+ const n=T.items.filter(a=>a.on).length;
+ el.innerHTML=`<div class="card"><h2>Articles reconnus <small>${esc(T.mag)}</small></h2><p class="note" style="margin-top:0">Décoche ce qui ne va pas dans le stock.</p>`+T.items.map(a=>{const s=(a.stock_id&&stock.find(x=>x.id===a.stock_id))||findStock(a.nom);return `<div class="ci${a.on?'':' done'}"><input type="checkbox" id="tk-${a.i}" data-tk="${a.i}" ${a.on?'checked':''}><label class="nm" for="tk-${a.i}">${esc(a.nom)} <span class="q">${esc(a.quantite)}</span><small>${esc(ZN[a.zone]||'')} · ${s?'mise à jour de « '+esc(s.n)+' »':'nouveau produit'}${a.conservation_jours>0?' · à consommer sous ≈'+a.conservation_jours+' j':''}</small></label></div>`}).join('')+`<div class="row2"><button type="button" class="btn acc" id="tkOk" ${n?'':'disabled'}>Mettre à jour le stock (${n})</button><button type="button" class="btn gh" id="tkNo">Annuler</button></div></div>`;
+}
+function applyTicket(){
+ const its=T.items.filter(a=>a.on);let up=0,nw=0,bought=[];
+ for(const a of its){const s=(a.stock_id&&stock.find(x=>x.id===a.stock_id))||findStock(a.nom);let d='';if(a.conservation_jours>0){const x=shift(a.conservation_jours);d=dkey(x)}
+  if(s){putStock({...s,lvl:'ok',qty:a.quantite||s.qty,d:d||s.d,note:s.note});up++}else{let id=slug(a.nom);if(stock.some(x=>x.id===id))id+='-'+Date.now().toString(36);putStock({id,n:a.nom,zone:a.zone,lvl:'ok',qty:a.quantite||'',d,p:false,note:d?'date estimée':''});nw++}
+  const c=courses.find(c=>!c.done&&(norm(c.n)===norm(a.nom)||findStock(c.n)===(s||null)&&s));if(c)bought.push(c.id)}
+ if(bought.length)delCourses(bought);
+ log(`Ticket${T.mag?' '+T.mag:''} : ${up} produit(s) mis à jour, ${nw} ajouté(s)${bought.length?', '+bought.length+' retiré(s) de la liste de courses':''}`);
+ toast(`Stock à jour : ${up+nw} produit(s)${bought.length?', '+bought.length+' coché(s) sur la liste':''}`);T={busy:false,err:'',items:null,mag:''};renderAll();renderTicket();
+}
+$('tkFile').addEventListener('change',e=>{const f=e.target.files;if(f&&f.length)scanTicket(f);e.target.value=''});
+$('tkPaste').addEventListener('click',()=>{const t=$('tkTxt').value.trim();if(t.length<20)return toast('Colle d’abord le texte de la commande');$('tkTxt').value='';scanTicket(null,t)});
+$('tk').addEventListener('change',e=>{const i=e.target.dataset.tk;if(i==null)return;T.items[+i].on=e.target.checked;renderTicket()});
+$('tk').addEventListener('click',e=>{if(e.target.id==='tkOk')applyTicket();else if(e.target.id==='tkNo'){T.items=null;renderTicket()}});
