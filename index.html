@@ -98,6 +98,18 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .log li{padding:4px 0;border-bottom:1px solid var(--line)}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--soft)}
 .note{font-size:13px;color:var(--soft);margin-top:10px}
+h1{font-size:24px;line-height:1.1;margin:0 0 10px}
+details#opts{border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:12px}
+details#opts summary{list-style:none;justify-content:space-between;gap:10px;color:var(--ink);font-weight:500}
+details#opts summary::-webkit-details-marker{display:none}
+details#opts .mod{color:var(--band);font-size:14px;text-decoration:underline;flex:none}
+@media(prefers-color-scheme:dark){details#opts .mod{color:var(--acc)}}
+details#opts[open] summary{margin-bottom:4px}
+#must{margin-top:4px}
+h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);margin:14px 0 6px}
+.ci .q{color:var(--soft);font-weight:400}
+.ci .nm small{font-size:12px}
+#plan .ci .btn{min-height:36px;padding:0 12px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.on{opacity:1}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -112,22 +124,18 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 <main><div class="w">
 
 <section id="v-cuisiner" hidden>
- <div id="alerts"></div>
  <div class="gen">
-  <label class="t">Activité du jour</label>
-  <div class="chipset" id="act"></div>
-  <div id="actTime" hidden style="margin-top:8px"><label class="t" for="actH" style="margin-top:4px">Heure de la séance</label><input id="actH" type="time"></div>
-  <p class="note" id="actNote"></p>
-  <label class="t">Style</label>
-  <div class="chipset" id="style"></div>
-  <label class="t">Pour quel repas ?</label>
-  <div class="chipset" id="meal"></div>
-  <div class="two" style="margin-top:12px">
-   <div><label class="t" for="who" style="margin-top:0">Pour qui ?</label><select id="who"><option value="g">Guillaume seul</option><option value="ge">Guillaume et Elisa</option><option value="e">Elisa seule</option></select></div>
-   <div><label class="t" for="must" style="margin-top:0">Je veux utiliser…</label><input id="must" list="stocklist" placeholder="facultatif"><datalist id="stocklist"></datalist></div>
-  </div>
+  <details id="opts"><summary><span id="ctx"></span><span class="mod">Modifier</span></summary>
+   <label class="t">Activité du jour</label><div class="chipset" id="act"></div>
+   <div id="actTime" hidden><label class="t" for="actH">Heure de la séance</label><input id="actH" type="time"></div>
+   <label class="t">Repas</label><div class="chipset" id="meal"></div>
+   <label class="t">Pour qui ?</label><div class="chipset" id="who"></div>
+  </details>
+  <input id="must" list="stocklist" placeholder="Un ingrédient à utiliser ? (facultatif)" aria-label="Ingrédient à utiliser absolument"><datalist id="stocklist"></datalist>
   <button class="btn acc" id="go">Générer des recettes</button>
+  <p class="note" id="actNote"></p>
  </div>
+ <div id="alerts"></div>
  <div id="props"></div>
  <div id="detail"></div>
 </section>
@@ -139,12 +147,17 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
  <details><summary>Derniers changements</summary><ul class="log" id="log"></ul></details>
 </section>
 <section id="v-courses" hidden>
- <div class="bar"><button class="btn acc" id="cprep">Préparer la liste automatiquement</button></div>
+ <div class="gen">
+  <label class="t">Courses pour mes prochains repas</label>
+  <div class="chipset" id="pn"></div>
+  <button class="btn acc" id="cprep" style="width:100%;margin-top:12px">Préparer la liste</button>
+  <p class="note">Je prévois des repas équilibrés et originaux à partir de ce que tu as, et je n’ajoute que ce qui manque pour les cuisiner.</p>
+ </div>
+ <div id="cerr"></div>
+ <div id="plan"></div>
  <div id="clist"></div>
- <form class="add" id="cadd"><input id="ca-n" placeholder="Article à acheter" aria-label="Article à acheter" required><input id="ca-q" placeholder="Quantité" aria-label="Quantité"><button class="btn">Ajouter</button></form>
- <h2>Suggestions <small>épuisés ou presque</small></h2>
- <div class="sug" id="csug"></div>
- <div class="bar" style="margin-top:20px"><button class="btn gh" id="ccopy">Copier la liste</button><button class="btn gh" id="cclear">Retirer les articles cochés</button></div>
+ <form class="add" id="cadd"><input id="ca-n" placeholder="Ajouter un article" aria-label="Article à acheter" required><input id="ca-q" placeholder="Quantité" aria-label="Quantité"><button class="btn">Ajouter</button></form>
+ <div class="bar"><button class="btn gh" id="ccopy">Copier la liste</button><button class="btn gh" id="cclear">Retirer les articles cochés</button></div>
 </section>
 <section id="v-reglages" hidden>
  <div class="card"><h2>Clé API Claude</h2>
@@ -160,7 +173,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v1.0 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v1.1 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>

@@ -5,6 +5,8 @@ const STR={type:'string'},ARR={type:'array',items:{type:'string'}};
 const obj=(p)=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
 const SCH_LIST=obj({recettes:{type:'array',items:obj({titre:STR,duree_min:{type:'integer'},pourquoi:STR,ingredients_stock:ARR,manque:ARR,fiche:STR})}});
 const SCH_RECIPE=obj({titre:STR,portions:STR,duree:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']}})},etapes:ARR,conseil_activite:STR,astuce:STR,conservation:STR});
+const RAYS=['Fruits et légumes','Frais','Surgelés','Épicerie'];
+const SCH_PLAN=obj({repas:{type:'array',items:obj({jour:STR,moment:STR,titre:STR,pourquoi:STR})},courses:{type:'array',items:obj({nom:STR,quantite:STR,rayon:{type:'string',enum:RAYS},pour:STR})}});
 function trackUsage(u){if(!u)return;const m=new Date().toISOString().slice(0,7);let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}if(c.m!==m)c={m,usd:0,n:0};c.usd+=(u.input_tokens||0)*PRICE_IN+(u.output_tokens||0)*PRICE_OUT;c.n++;try{localStorage.setItem('fl-cost',JSON.stringify(c))}catch(e){}}
 async function ask(prompt,schema){
  const client=new Anthropic({apiKey:apiKey(),dangerouslyAllowBrowser:true,maxRetries:2,timeout:120000});
@@ -91,6 +93,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 const S={load(k,d){try{const v=JSON.parse(localStorage.getItem('fl-'+k));return v??d}catch(e){return d}},save(k,v){try{localStorage.setItem('fl-'+k,JSON.stringify(v))}catch(e){toast('Mémoire du téléphone pleine')}}};
 let stock=S.load('stock',[]),courses=S.load('courses',[]),journal=S.load('journal',[]),days=S.load('jours',{}),repas=S.load('repas',[]),open=null,sFilter='all';
+let plan=S.load('plan',null);
 let G={act:null,h:'',meal:null,props:null,detail:null,cooked:null,busy:false,err:''};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2400)}
 const now=()=>new Date().toISOString();
@@ -109,16 +112,18 @@ function findStock(name){const k=norm(name);if(!k)return null;let best=null,bs=0
 // ---------- ALERTES
 function urgent(){return stock.filter(s=>s.lvl!=='none'&&((s.d&&daysTo(s.d)<=3)||s.p)).sort((a,b)=>(daysTo(a.d)??99)-(daysTo(b.d)??99))}
 function shopState(){const none=stock.filter(s=>s.lvl==='none');const low=stock.filter(s=>s.lvl==='low');const essOut=none.filter(s=>ESS.includes(norm(s.n)));const essLow=low.filter(s=>ESS.includes(norm(s.n)));const level=essOut.length>=2||none.length>=4?'now':(essOut.length+essLow.length>=6||none.length+low.length>=12)?'soon':'';return{none,low,essOut,essLow,level}}
+function planLeft(){return plan&&Array.isArray(plan.items)?plan.items.filter(x=>!x.done):[]}
 function renderAlerts(){
  let h='';const u=urgent();
- if(u.length)h+=`<div class="alert dlc"><b>À consommer en priorité</b><ul>${u.slice(0,6).map(s=>{const d=daysTo(s.d);const w=d==null?'à finir':d<0?`date dépassée depuis ${-d} j, vérifie avant de consommer`:d===0?'à consommer aujourd’hui':d===1?'à consommer demain':`à consommer d’ici ${d} jours`;return `<li>${esc(s.n)} : ${w}</li>`}).join('')}</ul>Les recettes générées les utiliseront en premier.</div>`;
- const sh=shopState();
- if(sh.level){const miss=[...sh.essOut,...sh.none.filter(s=>!sh.essOut.includes(s))].slice(0,6).map(s=>esc(s.n)).join(', ');h+=`<div class="alert shop"><b>${sh.level==='now'?'Il est temps de faire des courses':'Courses à prévoir bientôt'}</b>${sh.none.length} produit${sh.none.length>1?'s':''} épuisé${sh.none.length>1?'s':''} (${miss}) et ${sh.low.length} presque fini${sh.low.length>1?'s':''}.<br><button type="button" class="btn" data-go="prep">Préparer ma liste</button></div>`}
- const nodate=stock.filter(s=>(s.zone==='frigo'||s.zone==='fl')&&s.lvl!=='none'&&!s.d);
- if(nodate.length)h+=`<div class="alert info"><b>${nodate.length} produit${nodate.length>1?"s":""} frais sans date</b>Ajoute leur date limite dans le Stock (crayon ✎) pour que je te prévienne avant qu’ils ne se perdent. <br><button type="button" class="btn gh" data-go="nodate">Compléter les dates</button></div>`;
+ if(u.length)h+=`<div class="alert dlc"><b>À finir vite</b>${u.slice(0,5).map(s=>{const d=daysTo(s.d);return esc(s.n)+(d==null?'':d<0?' (date dépassée, vérifie)':d===0?' (aujourd’hui)':d===1?' (demain)':` (${d} j)`)}).join(' · ')}<div class="note" style="margin-top:4px">Les recettes les utiliseront en premier.</div></div>`;
+ const left=planLeft().length,had=plan&&plan.items&&plan.items.length;
+ const lvl=left===0&&(had||shopState().level)?'now':left===1?'soon':'';
+ if(lvl)h+=`<div class="alert shop"><b>${lvl==='now'?'Courses à prévoir':'Bientôt les courses'}</b>${lvl==='now'?(had?'Tous les repas prévus sont faits.':'Ton stock baisse et aucun repas n’est prévu.'):'Il ne reste qu’un repas prévu.'} Je peux préparer la liste de tes prochains repas.<br><button type="button" class="btn" data-go="prep">Préparer ma liste</button></div>`;
+ const nx=planLeft()[0];
+ if(nx)h+=`<div class="alert info"><b>Prévu au menu : ${esc(nx.titre)}</b>${esc([nx.jour,nx.moment].filter(Boolean).join(' · '))}<br><button type="button" class="btn gh" data-go="plan" data-id="${esc(nx.id)}">Voir la recette</button></div>`;
  $('alerts').innerHTML=h;
 }
-$('alerts').addEventListener('click',e=>{const g=e.target.closest('[data-go]')?.dataset.go;if(g==='prep'){prepList();location.hash='courses'}else if(g==='nodate'){sFilter='nodate';location.hash='stock'}});
+$('alerts').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses';else if(b.dataset.go==='plan')openPlan(b.dataset.id)});
 // ---------- ACTIVITÉ / REPAS
 const ACTS=[['repos','Repos'],['basket','Entraînement basket'],['perso','Séance perso'],['match','Match']];
 const MEALS=[['pdj','Petit-déj'],['dej','Déjeuner'],['gouter','Goûter'],['diner','Dîner']];
@@ -126,34 +131,41 @@ function defMeal(){const h=new Date().getHours()+new Date().getMinutes()/60;retu
 function defAct(){const d=new Date().getDay();return d===2||d===5?{act:'basket',h:'20:30',guess:true}:{act:'repos',h:'',guess:true}}
 function loadDay(){const d=days[today()];if(d){G.act=d.act;G.h=d.h||'';G.guess=false}}
 function saveDay(){G.guess=false;days[today()]={act:G.act,h:G.h||'',upd:now()};const ks=Object.keys(days).sort();while(ks.length>60)delete days[ks.shift()];S.save('jours',days)}
-function actNote(){if(G.act==='repos')return'Jour sans séance : repas équilibré et plaisir, sans contrainte particulière.';const lbl=ACTS.find(a=>a[0]===G.act)[1].toLowerCase();let t=G.h?`${lbl.charAt(0).toUpperCase()+lbl.slice(1)} à ${G.h}`:lbl.charAt(0).toUpperCase()+lbl.slice(1);if(G.guess)t+=' (habitude du mardi et du vendredi, à confirmer)';if(G.h){const [hh,mm]=G.h.split(':').map(Number);const diff=hh+mm/60-(new Date().getHours()+new Date().getMinutes()/60);if(diff>3)t+=' : repas complet et digeste maintenant, collation légère 1 à 2 h avant si besoin.';else if(diff>1)t+=' : repas léger et facile à digérer, sans trop de gras ni de fibres.';else if(diff>-0.5)t+=' : séance imminente, plutôt une petite collation simple.';else t+=' : après la séance, repas de récupération avec protéines et féculents.'}return t}
+function actLabel(){if(G.act==='repos')return'Repos';const l=ACTS.find(a=>a[0]===G.act)[1];return l+(G.h?' à '+G.h:'')+(G.guess?' ?':'')}
+function actNote(){if(G.act==='repos')return'';let t=G.guess?'Mardi et vendredi : entraînement supposé, touche le résumé pour corriger. ':'';if(G.h){const [hh,mm]=G.h.split(':').map(Number);const diff=hh+mm/60-(new Date().getHours()+new Date().getMinutes()/60);t+=diff>3?'Repas complet et digeste maintenant.':diff>1?'Repas léger et facile à digérer.':diff>-0.5?'Séance imminente : petite collation simple.':'Après la séance : récupération, protéines et féculents.'}return t}
+const WHO={g:'Guillaume seul',ge:'Guillaume et Elisa',e:'Elisa seule'};
+function who(){const w=S.load('who','g');return WHO[w]?w:'g'}
 function renderGen(){
  if(!G.act){const d=defAct();G.act=d.act;G.h=d.h;G.guess=d.guess}
  if(!G.meal)G.meal=defMeal();
+ $('ctx').textContent=[actLabel(),MEALS.find(m=>m[0]===G.meal)[1],WHO[who()]].join(' · ');
  $('act').innerHTML=ACTS.map(([k,t])=>`<button type="button" class="chip" data-act="${k}" aria-pressed="${G.act===k}">${t}</button>`).join('');
  $('actTime').hidden=G.act==='repos';$('actH').value=G.h||'';
- $('actNote').textContent=actNote();
- if(!G.style)G.style='gouts';$('style').innerHTML=[['gouts','Selon mes goûts'],['original','Surprends-moi']].map(([k,t])=>`<button type="button" class="chip" data-style="${k}" aria-pressed="${G.style===k}">${t}</button>`).join('');
+ $('actNote').textContent=actNote();$('actNote').hidden=!actNote();
  $('meal').innerHTML=MEALS.map(([k,t])=>`<button type="button" class="chip" data-meal="${k}" aria-pressed="${G.meal===k}">${t}</button>`).join('');
+ $('who').innerHTML=Object.entries(WHO).map(([k,t])=>`<button type="button" class="chip" data-who="${k}" aria-pressed="${who()===k}">${t}</button>`).join('');
  $('stocklist').innerHTML=stock.filter(s=>s.lvl!=='none').map(s=>`<option value="${esc(s.n)}">`).join('');
- $('go').disabled=G.busy;$('go').textContent=G.busy==='list'?'Je cherche des idées…':'Générer des recettes';
+ $('go').disabled=!!G.busy;$('go').textContent=G.busy==='list'?'Je cherche des idées…':'Générer des recettes';
 }
+$('who').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b)return;S.save('who',b.dataset.who);renderGen()});
 $('act').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;G.act=b.dataset.act;if(G.act==='repos')G.h='';else if(!G.h)G.h=G.act==='basket'?'20:30':'';saveDay();renderGen()});
 $('actH').addEventListener('change',e=>{G.h=e.target.value;saveDay();renderGen()});
-$('style').addEventListener('click',e=>{const b=e.target.closest('[data-style]');if(!b)return;G.style=b.dataset.style;renderGen()});
+
 $('meal').addEventListener('click',e=>{const b=e.target.closest('[data-meal]');if(!b)return;G.meal=b.dataset.meal;renderGen()});
 // ---------- CONTEXTE POUR CLAUDE
+const PORT={g:'Guillaume seul (1 portion)',e:'Elisa seule (1 portion)',ge:'Guillaume et Elisa (2 portions)'};
 function context(){
  const L=s=>{const d=daysTo(s.d);return `- ${s.n} (${ZN[s.zone]||s.zone}) : ${LV[s.lvl]}${s.qty?', '+s.qty:''}${s.d?`, date limite ${fmtD(s.d)}${d<0?' (DÉPASSÉE)':d<=3?' (PROCHE)':''}`:''}${s.p?', À FINIR EN PRIORITÉ':''}`};
  const have=stock.filter(s=>s.lvl==='ok'||s.lvl==='low'),ver=stock.filter(s=>s.lvl==='unk'),out=stock.filter(s=>s.lvl==='none');
- const who=$('who').value,meal=MEALS.find(m=>m[0]===G.meal)[1];
+ const w=who(),meal=MEALS.find(m=>m[0]===G.meal)[1];
  const act=G.act==='repos'?'Repos (pas de séance aujourd’hui).':`${ACTS.find(a=>a[0]===G.act)[1]}${G.h?' à '+G.h:''} aujourd’hui${G.guess?' (habitude, non confirmée)':''}. Heure actuelle : ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`;
  const fav=R.filter(r=>r[4]&&/\/10/.test(r[4])).map(r=>`${r[0]} ${r[1]} — ${r[4]}`).join('\n');
  const carnet=R.filter(r=>r[2]==='c'||r[2]==='a').map(r=>`${r[0]} ${r[1]}`).join(' ; ');
  return `Tu es le cuisinier de Food Lab, l'assistant cuisine d'un foyer en France. Réponds en français.
-REPAS : ${meal}. POUR : ${who==='g'?'Guillaume seul (1 portion)':who==='e'?'Elisa seule (1 portion)':'Guillaume et Elisa (2 portions)'}.
+REPAS : ${meal}. POUR : ${PORT[w]}.
 ACTIVITÉ DU JOUR (Guillaume, basketteur) : ${act}
 Adapte au moment de la séance : avant (environ 3 h avant) repas digeste riche en féculents, modéré en gras et fibres ; juste avant, collation simple ; après, récupération avec protéines et féculents et de l'eau. Jour de repos : repas équilibré. Ne donne aucun calcul de calories et aucun conseil médical.
+OBJECTIFS PERMANENTS, toujours les deux à la fois : 1) DIÉTÉTIQUE : assiettes équilibrées (légumes ou fruits à chaque repas, protéine de qualité, féculents ajustés à l'activité), cuissons légères, peu de friture et de sucre ajouté ; 2) ORIGINALITÉ : associations nouvelles, épices et cuisines du monde, textures, sans répéter les derniers repas. Le tout reste gourmand et dans ses goûts.
 PROFILS : Guillaume aime le gourmand et le sucré-salé, les textures et les sauces ; il a un mini-four et aime les préparations à l'avance et les portions individuelles. Elisa : au petit-déjeuner, pas de citron, banane, chocolat ni fruits chauds (ce ne sont pas des exclusions générales). Aucune allergie connue.
 STOCK DISPONIBLE (déclaré, quantités approximatives) :
 ${have.map(L).join('\n')||'(vide)'}
@@ -163,7 +175,7 @@ Ingrédients de base supposés présents : sel, poivre, eau, huile de cuisson.
 FAVORIS NOTÉS DU FOYER :
 ${fav}
 CARNET DU FOYER (titres, pour t'inspirer si c'est faisable) : ${carnet}
-DERNIERS REPAS CUISINÉS (avec note sur 10 si donnée, pour apprendre ses goûts et éviter de répéter) :
+${planLeft().length?'REPAS DÉJÀ PRÉVUS AU MENU (leurs ingrédients ont été achetés pour eux, garde-les si possible) : '+planLeft().map(x=>x.titre).join(' ; ')+'\n':''}DERNIERS REPAS CUISINÉS (avec note sur 10 si donnée, pour apprendre ses goûts et éviter de répéter) :
 ${repas.slice(0,15).map(r=>'- '+r.titre+(r.note?' : '+r.note+'/10':'')).join('\n')||'aucun pour l’instant'}`;
 }
 // ---------- GÉNÉRATION
@@ -175,7 +187,7 @@ async function generate(){
  const urg=urgent().map(s=>s.n);
  const prompt=context()+`
 
-DEMANDE : propose exactement 4 recettes différentes (styles et techniques variés). ${G.style==='original'?'STYLE : surprends-le avec des recettes originales et créatives (associations inattendues, cuisines du monde, textures), qui restent faisables et gourmandes.':'STYLE : des recettes qui correspondent à ses goûts connus (favoris et notes ci-dessus), en variant par rapport aux derniers repas.'} réalisables MAINTENANT avec le stock disponible. Au plus 1 ingrédient secondaire manquant par recette, à signaler (zéro de préférence). N'utilise pas les produits épuisés.
+DEMANDE : propose exactement 4 recettes différentes (styles et techniques variés), toutes conformes aux deux objectifs permanents : 2 qui revisitent ses goûts connus, 2 plus audacieuses, réalisables MAINTENANT avec le stock disponible. Au plus 1 ingrédient secondaire manquant par recette, à signaler (zéro de préférence). N'utilise pas les produits épuisés.
 ${urg.length?'Utilise en priorité ces produits à consommer vite : '+urg.join(', ')+'.':''}
 ${must?'OBLIGATOIRE : chacune des 4 recettes doit utiliser « '+must+' ».':''}
 Si une recette correspond à une fiche du carnet, indique son code (ex. F43).
@@ -193,8 +205,10 @@ function renderProps(){
 }
 $('go').addEventListener('click',generate);
 $('props').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openRecipe(+b.dataset.p)});
-async function openRecipe(i){
- const p=G.props[i];if(!p||G.busy)return;G.cooked=null;G.detail={i,p,r:null};renderDetail(true);
+function openPlan(id){const x=planLeft().find(y=>y.id===id)||(plan&&plan.items||[]).find(y=>y.id===id);if(!x)return;location.hash='cuisiner';G.props=null;G.err='';openP({titre:x.titre,pourquoi:x.pourquoi,fiche:'',planId:x.id},null)}
+function openRecipe(i){const p=G.props&&G.props[i];if(p)openP(p,i)}
+async function openP(p,i){
+ if(!p||G.busy)return;if(!apiKey()){G.err='Ajoute d’abord ta clé API Claude dans Réglages.';return renderProps()}G.cooked=null;G.detail={i,p,r:null};renderDetail(true);
  const prompt=context()+`
 
 RECETTE CHOISIE : « ${p.titre} » (${p.pourquoi})${p.fiche?' — fiche '+p.fiche+' du carnet':''}.
@@ -224,13 +238,13 @@ $('detail').addEventListener('click',async e=>{
  const ck=e.target.closest('[data-ck]');if(ck){G.cooked[+ck.dataset.ck].v=ck.dataset.v;renderDetail();return}
  const a=e.target.closest('[data-r]')?.dataset.r;const ing=d.r.ingredients||[];
  if(a==='cook'){const seen=new Set();G.cooked=ing.map(x=>({s:findStock(x.nom),q:x.quantite||''})).filter(c=>c.s&&!seen.has(c.s.id)&&seen.add(c.s.id)).map(c=>({...c,v:'keep'}));if(!G.cooked.length){G.cooked=null;toast('Aucun produit du stock reconnu');log(`Repas cuisiné : ${d.r.titre||d.p.titre}`)}renderDetail()}
- else if(a==='save'){const ch=G.cooked.filter(c=>c.v!=='keep');for(const c of ch)putStock({...c.s,lvl:c.v,qty:c.v==='none'?'':c.s.qty,p:c.v==='none'?false:c.s.p});log(`Repas cuisiné : ${d.r.titre||d.p.titre}${ch.length?' — stock mis à jour ('+ch.map(c=>c.s.n+' : '+LV[c.v]).join(', ')+')':''}`);repas.unshift({t:now(),titre:d.r.titre||d.p.titre,repas:G.meal,activite:G.act,h:G.h||'',note:G.rate||null});repas=repas.slice(0,200);S.save('repas',repas);G.cooked=null;G.rate=null;toast('Bon appétit ! Stock mis à jour');renderDetail();renderAll()}
- else if(a==='buy'){const m=ing.filter(x=>x.stock==='non');m.forEach(x=>addCourse(x.nom,x.quantite,null,true));toast(m.length+' article(s) ajouté(s) aux courses');log(`Courses : manquants de « ${d.r.titre} » ajoutés`)}
+ else if(a==='save'){const ch=G.cooked.filter(c=>c.v!=='keep');for(const c of ch)putStock({...c.s,lvl:c.v,qty:c.v==='none'?'':c.s.qty,p:c.v==='none'?false:c.s.p});log(`Repas cuisiné : ${d.r.titre||d.p.titre}${ch.length?' — stock mis à jour ('+ch.map(c=>c.s.n+' : '+LV[c.v]).join(', ')+')':''}`);repas.unshift({t:now(),titre:d.r.titre||d.p.titre,repas:G.meal,activite:G.act,h:G.h||'',note:G.rate||null});repas=repas.slice(0,200);S.save('repas',repas);markPlanDone(d.p.planId,d.r.titre||d.p.titre);G.cooked=null;G.rate=null;toast('Bon appétit ! Stock mis à jour');renderDetail();renderAll()}
+ else if(a==='buy'){const m=ing.filter(x=>x.stock==='non');m.forEach(x=>addCourse(x.nom,x.quantite,null,true,{pour:d.r.titre||d.p.titre}));toast(m.length+' article(s) ajouté(s) aux courses');log(`Courses : manquants de « ${d.r.titre} » ajoutés`)}
  else if(a==='copy'){const r=d.r;const t=`${r.titre}\n${[r.portions,r.duree].filter(Boolean).join(' · ')}\n\nIngrédients\n${ing.map(x=>'- '+x.quantite+' '+x.nom).join('\n')}\n\nÉtapes\n${(r.etapes||[]).map((x,i)=>(i+1)+'. '+x).join('\n')}${r.conseil_activite?'\n\n'+r.conseil_activite:''}`;try{await navigator.clipboard.writeText(t);toast('Recette copiée')}catch(err){toast('Copie refusée par le navigateur')}}
 });
 // ---------- STOCK
 function renderStock(){
- $('sf').innerHTML=[['all','Tout'],['prio','À finir'],['low','Un peu'],['none','Épuisés'],['unk','À vérifier'],['nodate','Frais sans date']].map(([k,t])=>`<button type="button" class="chip" data-sf="${k}" aria-pressed="${sFilter===k}">${t}</button>`).join('');
+ $('sf').innerHTML=[['all','Tout'],['prio','À finir'],['unk','À vérifier'],['nodate','Sans date']].map(([k,t])=>`<button type="button" class="chip" data-sf="${k}" aria-pressed="${sFilter===k}">${t}</button>`).join('');
  const q=norm($('sq').value);
  const f=s=>sFilter==='all'||(sFilter==='prio'?s.p||(s.d&&daysTo(s.d)<=3):sFilter==='nodate'?(s.zone==='frigo'||s.zone==='fl')&&s.lvl!=='none'&&!s.d:s.lvl===sFilter);
  let items=stock.filter(s=>(!q||norm(s.n).includes(q))&&f(s));
@@ -272,24 +286,57 @@ $('sadd').addEventListener('submit',e=>{e.preventDefault();const n=$('sa-n').val
 // ---------- COURSES
 const RORDER=['Fruits et légumes','Frais','Surgelés','Épicerie','Autre'];
 function guessRay(x){const s=findStock(x);if(s)return RAY[s.zone];const n=norm(x);if(/surgele/.test(n))return'Surgelés';if(/poulet|boeuf|porc|chipolata|lardon|jambon|bacon|chorizo|saumon|colin|crevette|cabillaud|oeuf|lait|creme|beurre|fromage|parmesan|comte|cheddar|emmental|mozzarella|burrata|reblochon|mascarpone|yaourt|skyr|kefir|pate feuilletee|pate brisee/.test(n))return'Frais';if(/pomme|poire|banane|ananas|mangue|kiwi|peche|nectarine|framboise|myrtille|citron|carotte|courgette|aubergine|poivron|brocoli|champignon|oignon|echalote|\bail\b|gingembre|poireau|patate|tomate$|figue|betterave|thym|epinard|salade|persil|coriandre/.test(n))return'Fruits et légumes';return'Épicerie'}
-function addCourse(n,qty,ray,silent){const k=norm(n);const ex=courses.find(c=>norm(c.n)===k&&!c.done);if(ex){if(!silent)toast(n+' est déjà sur la liste');return false}putCourse({id:slug(n)+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,qty:qty||'',ray:ray||guessRay(n),done:false},silent?null:`Courses : ${n} ajouté`);if(!silent)toast(n+' ajouté aux courses');return true}
-function prepList(){const sh=shopState();const add=[...sh.none,...sh.essLow];let k=0;add.forEach(s=>{if(addCourse(s.n,'',RAY[s.zone],true))k++});log(`Courses : liste préparée automatiquement (${k} article(s))`);toast(k?k+' article(s) ajouté(s) à la liste':'La liste contient déjà tout le nécessaire')}
+function addCourse(n,qty,ray,silent,extra){const k=norm(n);const ex=courses.find(c=>norm(c.n)===k&&!c.done);if(ex){if(!silent)toast(n+' est déjà sur la liste');return false}putCourse({id:slug(n)+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,qty:qty||'',ray:ray||guessRay(n),done:false,...(extra||{})},silent?null:`Courses : ${n} ajouté`);if(!silent)toast(n+' ajouté aux courses');return true}
+const DAYN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+function nextDays(k){const out=[];for(let i=0;i<k;i++){const d=new Date();d.setDate(d.getDate()+i);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const r=days[key];const dw=d.getDay();const a=r?(r.act==='repos'?'repos':ACTS.find(x=>x[0]===r.act)[1]+(r.h?' à '+r.h:'')):(dw===2||dw===5?'entraînement basket à 20:30 (habitude)':'repos (supposé)');out.push(`${i===0?'aujourd’hui ':''}${DAYN[dw]} ${d.getDate()}/${d.getMonth()+1} : ${a}`)}return out}
+let planN=S.load('planN',5),planBusy=false,planErr='';
+async function prepList(){
+ if(!apiKey()){planErr='Ajoute d’abord ta clé API Claude dans Réglages.';return renderCourses()}
+ if(planBusy)return;planBusy=true;planErr='';renderCourses();
+ const prompt=context()+`
+
+DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîners, en commençant au prochain repas) pour ${PORT[who()]}, puis la liste de courses pour les cuisiner.
+JOURS À VENIR ET ACTIVITÉ :
+${nextDays(Math.ceil(planN/1.5)+1).join('\n')}
+RÈGLES :
+- Les deux objectifs permanents (diététique et originalité) s'appliquent à chaque repas. Varie protéines, légumes et cuisines d'un repas à l'autre. Adapte chaque repas à l'activité du jour.
+- Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().map(s=>s.n).join(', ')+')':''}.
+- La liste ne contient QUE ce qu'il faut acheter pour cuisiner ces repas, en quantités totales réalistes pour les portions. Ne rachète pas un produit simplement parce qu'il est épuisé : seulement s'il sert à ces repas.
+- Si un produit « à vérifier » est nécessaire, ajoute-le avec « si tu n'en as plus » dans la quantité.
+- Sel, poivre, eau et huile sont supposés présents.
+- Pour chaque article, « pour » cite le ou les repas concernés en quelques mots.
+Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase"}],"courses":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","pour":"…"}]}`;
+ try{
+  const r=await ask(prompt,SCH_PLAN);
+  const items=(r.repas||[]).slice(0,10).map((x,i)=>({id:'p'+Date.now().toString(36)+i,jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),pourquoi:String(x.pourquoi||''),done:false})).filter(x=>x.titre);
+  plan={t:now(),items};S.save('plan',plan);
+  courses=courses.filter(c=>c.done||c.src!=='plan');S.save('courses',courses);
+  let k=0;(r.courses||[]).forEach(c=>{if(c&&c.nom&&addCourse(String(c.nom),String(c.quantite||''),RAYS.includes(c.rayon)?c.rayon:null,true,{src:'plan',pour:String(c.pour||'')}))k++});
+  log(`Courses : menu de ${items.length} repas et ${k} article(s) préparés`);toast(`${items.length} repas prévus, ${k} article(s) à acheter`);
+ }catch(e){planErr=errText(e)}
+ planBusy=false;renderAll();
+}
+function markPlanDone(id,titre){if(!plan||!plan.items)return;const k=norm(titre);const x=plan.items.find(y=>!y.done&&(y.id===id||norm(y.titre)===k));if(x){x.done=true;S.save('plan',plan)}}
 function renderCourses(){
  const todo=courses.filter(c=>!c.done).length;
- $('clist').innerHTML=courses.length?RORDER.map(r=>{const its=courses.filter(c=>(RORDER.includes(c.ray)?c.ray:'Autre')===r).sort((a,b)=>(a.done-b.done)||a.n.localeCompare(b.n,'fr'));if(!its.length)return'';return `<h2>${r} <small>${its.filter(c=>!c.done).length}</small></h2>`+its.map(c=>`<div class="ci${c.done?' done':''}" data-id="${esc(c.id)}"><input type="checkbox" id="c-${esc(c.id)}" ${c.done?'checked':''} aria-label="Acheté : ${esc(c.n)}"><label class="nm" for="c-${esc(c.id)}">${esc(c.n)}${c.qty?`<small>${esc(c.qty)}</small>`:''}</label>${c.done?`<button type="button" class="btn gh" data-act="tostock">Mettre au stock</button>`:''}<button type="button" class="ic" data-act="rm" aria-label="Retirer ${esc(c.n)}">✕</button></div>`).join('')}).join(''):'<p class="empty">La liste est vide. Touche « Préparer la liste automatiquement » ou ajoute un article.</p>';
- const inList=new Set(courses.filter(c=>!c.done).map(c=>norm(c.n)));
- const sug=stock.filter(s=>(s.lvl==='none'||s.lvl==='low')&&!inList.has(norm(s.n))).sort((a,b)=>rank(a.lvl)-rank(b.lvl));
- $('csug').innerHTML=sug.map(s=>`<button type="button" data-sug="${esc(s.id)}">+ ${esc(s.n)}${s.lvl==='none'?' (épuisé)':''}</button>`).join('')||'<p class="empty">Rien d’épuisé pour l’instant.</p>';
+ $('pn').innerHTML=[3,5,7].map(n=>`<button type="button" class="chip" data-pn="${n}" aria-pressed="${planN===n}">${n} repas</button>`).join('');
+ $('cprep').disabled=planBusy;$('cprep').textContent=planBusy?'Je prépare ton menu et ta liste…':'Préparer la liste';
+ $('cerr').innerHTML=planErr?`<div class="alert info">${esc(planErr)}</div>`:'';
+ const its=plan&&plan.items||[];
+ $('plan').innerHTML=its.length?`<h2>Menu prévu <small>${its.filter(x=>!x.done).length} à cuisiner</small></h2>`+its.map(x=>`<div class="ci${x.done?' done':''}" data-pl="${esc(x.id)}"><input type="checkbox" id="pl-${esc(x.id)}" ${x.done?'checked':''} aria-label="Cuisiné : ${esc(x.titre)}"><label class="nm" for="pl-${esc(x.id)}">${esc(x.titre)}<small>${esc([x.jour,x.moment].filter(Boolean).join(' · '))}</small></label>${x.done?'':`<button type="button" class="btn gh" data-act="recipe">Recette</button>`}</div>`).join(''):'';
+ $('clist').innerHTML=courses.length?`<h2>À acheter <small>${todo}</small></h2>`+RORDER.map(r=>{const its=courses.filter(c=>(RORDER.includes(c.ray)?c.ray:'Autre')===r).sort((a,b)=>(a.done-b.done)||a.n.localeCompare(b.n,'fr'));if(!its.length)return'';return `<h3 class="ray">${r}</h3>`+its.map(c=>`<div class="ci${c.done?' done':''}" data-id="${esc(c.id)}"><input type="checkbox" id="c-${esc(c.id)}" ${c.done?'checked':''} aria-label="Acheté : ${esc(c.n)}"><label class="nm" for="c-${esc(c.id)}">${esc(c.n)}${c.qty?` <span class="q">${esc(c.qty)}</span>`:''}${c.pour?`<small>pour ${esc(c.pour)}</small>`:''}</label>${c.done?`<button type="button" class="btn gh" data-act="tostock">Au stock</button>`:''}<button type="button" class="ic" data-act="rm" aria-label="Retirer ${esc(c.n)}">✕</button></div>`).join('')}).join(''):'<p class="empty">Liste vide. Choisis un nombre de repas et touche « Préparer la liste ».</p>';
  $('t-courses').innerHTML='Courses'+(todo?` <b>${todo}</b>`:'');
 }
 $('cprep').addEventListener('click',prepList);
-$('v-courses').addEventListener('click',e=>{
- const sg=e.target.closest('[data-sug]');if(sg){const s=stock.find(x=>x.id===sg.dataset.sug);if(s)addCourse(s.n,'',RAY[s.zone]);return}
+$('pn').addEventListener('click',e=>{const b=e.target.closest('[data-pn]');if(!b)return;planN=+b.dataset.pn;S.save('planN',planN);renderCourses()});
+$('plan').addEventListener('click',e=>{const row=e.target.closest('[data-pl]');if(row&&e.target.closest('[data-act=recipe]'))openPlan(row.dataset.pl)});
+$('plan').addEventListener('change',e=>{const row=e.target.closest('[data-pl]');const x=plan&&plan.items.find(y=>y.id===row?.dataset.pl);if(x){x.done=e.target.checked;S.save('plan',plan);renderAll()}});
+$('clist').addEventListener('click',e=>{
  const row=e.target.closest('.ci');if(!row)return;const c=courses.find(x=>x.id===row.dataset.id);if(!c)return;const a=e.target.closest('[data-act]')?.dataset.act;
  if(a==='rm'){delCourses([c.id],`Courses : ${c.n} retiré`)}
  else if(a==='tostock'){const s=findStock(c.n);const zone=s?s.zone:({'Frais':'frigo','Surgelés':'congel','Fruits et légumes':'fl'}[c.ray]||'plac');const it=s?{...s,lvl:'ok',qty:c.qty||'',d:''}:{id:slug(c.n),n:c.n,zone,lvl:'ok',qty:c.qty||'',d:'',p:false,note:''};putStock(it,`${c.n} reçu et mis au stock${c.qty?' ('+c.qty+')':''}`);delCourses([c.id]);open=it.id;toast(c.n+' mis au stock : ajoute sa date dans Stock')}
 });
-$('v-courses').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;const row=e.target.closest('.ci');const c=courses.find(x=>x.id===row?.dataset.id);if(c)putCourse({...c,done:e.target.checked},`Courses : ${c.n} ${e.target.checked?'acheté':'décoché'}`)});
+$('clist').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;const row=e.target.closest('.ci');const c=courses.find(x=>x.id===row?.dataset.id);if(c)putCourse({...c,done:e.target.checked},`Courses : ${c.n} ${e.target.checked?'acheté':'décoché'}`)});
 $('cadd').addEventListener('submit',e=>{e.preventDefault();const n=$('ca-n').value.trim();if(!n)return;addCourse(n,$('ca-q').value.trim());$('ca-n').value='';$('ca-q').value=''});
 $('ccopy').addEventListener('click',async()=>{const t=RORDER.map(r=>{const its=courses.filter(c=>!c.done&&(RORDER.includes(c.ray)?c.ray:'Autre')===r);return its.length?r.toUpperCase()+'\n'+its.map(c=>'- '+c.n+(c.qty?' ('+c.qty+')':'')).join('\n'):''}).filter(Boolean).join('\n\n');if(!t)return toast('Rien à copier');try{await navigator.clipboard.writeText('COURSES FOOD LAB\n\n'+t);toast('Liste copiée')}catch(err){toast('Copie refusée par le navigateur')}});
 $('cclear').addEventListener('click',()=>{const d=courses.filter(c=>c.done);if(!d.length)return toast('Aucun article coché');delCourses(d.map(c=>c.id));log(`Courses : ${d.length} article(s) coché(s) retiré(s)`);toast(d.length+' article(s) retiré(s)')});
@@ -301,8 +348,8 @@ let pending=false;
 function renderAll(){const a=document.activeElement;if(a&&a.closest&&a.closest('.ed')&&/INPUT|SELECT/.test(a.tagName)){pending=true;return}pending=false;renderAlerts();renderGen();renderStock();renderCourses();renderSettings()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)renderAll()},0));
 loadDay();
-const UI=S.load('ui',{});if(UI.G&&UI.day===today())G={...G,props:UI.G.props||null,detail:UI.G.detail||null,style:UI.G.style||null,busy:false};
-addEventListener('pagehide',()=>S.save('ui',{day:today(),G:{act:G.act,h:G.h,meal:G.meal,guess:G.guess,actTouched:G.actTouched,props:G.props,detail:G.detail&&G.detail.r?G.detail:null,style:G.style}}));
+const UI=S.load('ui',{});if(UI.G&&UI.day===today())G={...G,props:UI.G.props||null,detail:UI.G.detail||null,busy:false};
+addEventListener('pagehide',()=>S.save('ui',{day:today(),G:{act:G.act,h:G.h,meal:G.meal,guess:G.guess,actTouched:G.actTouched,props:G.props,detail:G.detail&&G.detail.r?G.detail:null}}));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dispatchEvent(new Event('pagehide'));else renderAll()});
 route();renderProps();if(G.detail)renderDetail();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -314,7 +361,7 @@ function renderSettings(){
 }
 $('keySave').addEventListener('click',()=>{const v=$('keyIn').value.trim();if(!/^sk-ant-/.test(v))return toast('Une clé Claude commence par sk-ant-');try{localStorage.setItem('fl-key',v)}catch(e){}$('keyIn').value='';toast('Clé enregistrée');renderSettings()});
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
-$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
 $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}
  const arr=Array.isArray(d)?d:d.stock;if(!Array.isArray(arr)||!arr.every(s=>s&&typeof s.n==='string'&&typeof s.zone==='string'))return toast('Code non reconnu');
  const clean=s=>({id:String(s.id||slug(s.n)),n:String(s.n).slice(0,80),zone:ZN[s.zone]?s.zone:'plac',lvl:LV[s.lvl]?s.lvl:'unk',qty:String(s.qty||'').slice(0,60),d:/^\d{4}-\d{2}-\d{2}$/.test(s.d||'')?s.d:'',p:!!s.p,note:String(s.note||'').slice(0,120),upd:s.upd||now()});
