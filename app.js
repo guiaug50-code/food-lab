@@ -115,7 +115,7 @@ function urgent(){return stock.filter(s=>s.lvl!=='none'&&((s.d&&daysTo(s.d)<=3)|
 function shopState(){const none=stock.filter(s=>s.lvl==='none');const low=stock.filter(s=>s.lvl==='low');const essOut=none.filter(s=>ESS.includes(norm(s.n)));const essLow=low.filter(s=>ESS.includes(norm(s.n)));const level=essOut.length>=2||none.length>=4?'now':(essOut.length+essLow.length>=6||none.length+low.length>=12)?'soon':'';return{none,low,essOut,essLow,level}}
 function planLeft(){return plan&&Array.isArray(plan.items)?plan.items.filter(x=>!x.done):[]}
 function renderAlerts(){
- let h=askYesterday();const u=urgent();
+ let h=askYesterday()+routAlerts();const u=urgent();
  if(u.length)h+=`<div class="alert dlc"><b>À finir vite</b>${u.slice(0,5).map(s=>{const d=daysTo(s.d);return esc(s.n)+(d==null?'':d<0?' (date dépassée, vérifie)':d===0?' (aujourd’hui)':d===1?' (demain)':` (${d} j)`)}).join(' · ')}<div class="note" style="margin-top:4px">Les recettes les utiliseront en premier.</div></div>`;
  const left=planLeft().length,had=plan&&plan.items&&plan.items.length;
  const lvl=left===0&&(had||shopState().level)?'now':left===1?'soon':'';
@@ -124,7 +124,7 @@ function renderAlerts(){
  if(nx)h+=`<div class="alert info"><b>Prévu au menu : ${esc(nx.titre)}</b>${esc([nx.jour,nx.moment].filter(Boolean).join(' · '))}<br><button type="button" class="btn gh" data-go="plan" data-id="${esc(nx.id)}">Voir la recette</button></div>`;
  $('alerts').innerHTML=h;
 }
-$('alerts').addEventListener('click',e=>{const y=e.target.closest('[data-y]');if(y){const d=shift(-1),pl=planning[d.getDay()];setDay(d,y.dataset.y,pl.act,pl.h);toast('Noté, j’adapte les repas');renderAll();return}const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses';else if(b.dataset.go==='plan')openPlan(b.dataset.id)});
+$('alerts').addEventListener('click',e=>{const rb=e.target.closest('[data-rl]');if(rb){rb.dataset.rl.split(',').forEach(routBuy);return}const y=e.target.closest('[data-y]');if(y){const d=shift(-1),pl=planning[d.getDay()];setDay(d,y.dataset.y,pl.act,pl.h);toast('Noté, j’adapte les repas');renderAll();return}const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses';else if(b.dataset.go==='plan')openPlan(b.dataset.id)});
 // ---------- ACTIVITÉ / REPAS
 const ACTS=[['repos','Repos'],['basket','Entraînement basket'],['perso','Séance perso'],['match','Match']];
 const MEALS=[['pdj','Petit-déj'],['dej','Déjeuner'],['gouter','Goûter'],['diner','Dîner'],['recup','Après la séance']];
@@ -145,7 +145,7 @@ function dayTxt(d,label){const x=dayOf(d);const nm=x.act==='repos'?'repos':ACTS.
 const hm=(h,dh)=>{const [a,b]=h.split(':').map(Number);let m=a*60+b+dh*60;m=Math.max(0,Math.min(23*60+59,Math.round(m/15)*15));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 function evening(){syncAct();if(G.act==='repos'||!G.h)return null;const s=+G.h.split(':')[0];if(s<17)return null;return{gouter:hm(G.h,-4),diner:hm(G.h,-2),recup:hm(G.h,1.75)}}
 function defMeal(){syncAct();const n=new Date(),h=n.getHours()+n.getMinutes()/60;if(G.act!=='repos'&&G.h){const s=G.h.split(':').map(Number),sh=s[0]+s[1]/60;if(h>=sh-0.5&&h<sh+4)return'recup'}return h<10.5?'pdj':h<14.5?'dej':h<17.5?'gouter':'diner'}
-function orgaTxt(){const e=evening();if(!e)return'';return`Ce soir ${ACTS.find(a=>a[0]===G.act)[1].toLowerCase()} à ${G.h}${G.st==='rattrapage'?' (rattrapage)':''} : goûter renforcé vers ${e.gouter}, dîner léger vers ${e.diner}, collation de récup vers ${e.recup}.`}
+function orgaTxt(){const e=evening();if(!e)return'';return`Ce soir ${ACTS.find(a=>a[0]===G.act)[1].toLowerCase()} à ${G.h}${G.st==='rattrapage'?' (rattrapage)':''} : Crunch Mix vers ${e.gouter}, dîner léger vers ${e.diner}, collation de récup vers ${e.recup}.`}
 function askYesterday(){const y=shift(-1),k=dkey(y),pl=planning[y.getDay()];if(!pl||pl.act==='repos'||(days[k]&&days[k].st))return'';return `<div class="alert info"><b>Hier, ${ACTS.find(a=>a[0]===pl.act)[1].toLowerCase()} à ${esc(pl.h)} : ça s’est passé comment ?</b><div class="chipset" style="margin-top:6px"><button type="button" class="chip" data-y="fait">Fait</button><button type="button" class="chip" data-y="annule">Annulé</button><button type="button" class="chip" data-y="saute">Je l’ai sauté</button></div></div>`}
 const WHO={g:'Guillaume seul',ge:'Guillaume et Elisa',e:'Elisa seule'};
 function who(){const w=S.load('who','g');return WHO[w]?w:'g'}
@@ -161,7 +161,7 @@ function renderGen(){
  $('actNote').textContent=orgaTxt();$('actNote').hidden=!orgaTxt();
  $('meal').innerHTML=ml.map(([k,t])=>`<button type="button" class="chip" data-meal="${k}" aria-pressed="${G.meal===k}">${t}</button>`).join('');
  $('who').innerHTML=Object.entries(WHO).map(([k,t])=>`<button type="button" class="chip" data-who="${k}" aria-pressed="${who()===k}">${t}</button>`).join('');
- $('stocklist').innerHTML=stock.filter(s=>s.lvl!=='none').map(s=>`<option value="${esc(s.n)}">`).join('');
+ renderProg();$('stocklist').innerHTML=stock.filter(s=>s.lvl!=='none').map(s=>`<option value="${esc(s.n)}">`).join('');
  $('go').disabled=!!G.busy;$('go').textContent=G.busy==='list'?'Je cherche des idées…':'Générer des recettes';
 }
 $('who').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b)return;S.save('who',b.dataset.who);renderGen()});
@@ -185,7 +185,7 @@ REPAS : ${meal}. POUR : ${PORT[w]}.
 ACTIVITÉ SPORTIVE DE GUILLAUME (basketteur) — sers-t'en pour adapter les quantités et les sources d'énergie, sans en faire un long discours :
 ${act}
 RÈGLES D'ADAPTATION : jour de séance ou de match (rattrapage compris) : féculents plus généreux (complets loin de la séance, plus simples et digestes près de la séance), protéine à chaque repas, gras et fibres modérés dans les 3 h avant, hydratation. Jour de repos ou séance annulée ou sautée : féculents modérés, plus de légumes, protéines normales. Lendemain de séance ou de match : repas de récupération (protéines, féculents, fruits et légumes riches en eau). Veille de match : dîner digeste avec un peu plus de féculents.
-${ev?`ORGANISATION CE SOIR (séance à ${G.h}) : déjeuner complet ; goûter renforcé vers ${ev.gouter} (féculent + laitage ou protéine + fruit) ; dîner léger et digeste vers ${ev.diner} (féculents, protéine maigre, peu de gras et de fibres) ; collation de récupération vers ${ev.recup}, prête en moins de 10 minutes (laitage ou protéine + féculent + fruit, et boire). Si le repas demandé est le dîner, c'est le dîner léger d'avant séance ; si c'est « Après la séance », c'est la collation de récupération.\n`:''}Ne donne aucun calcul de calories et aucun conseil médical.
+${ev?`ORGANISATION CE SOIR (séance à ${G.h}) : déjeuner complet ; goûter vers ${ev.gouter} : c'est le Crunch Mix programmé (+ un fruit frais si faim, rien à cuisiner) ; dîner léger et digeste vers ${ev.diner} (féculents, protéine maigre, peu de gras et de fibres) ; collation de récupération vers ${ev.recup}, prête en moins de 10 minutes (laitage ou protéine + féculent + fruit, et boire). Si le repas demandé est le dîner, c'est le dîner léger d'avant séance ; si c'est « Après la séance », c'est la collation de récupération.\n`:''}${routCtx()}Ne donne aucun calcul de calories et aucun conseil médical.
 OBJECTIFS PERMANENTS, toujours les deux à la fois : 1) DIÉTÉTIQUE : assiettes équilibrées (légumes ou fruits à chaque repas, protéine de qualité, féculents ajustés à l'activité), cuissons légères, peu de friture et de sucre ajouté ; 2) ORIGINALITÉ : associations nouvelles, épices et cuisines du monde, textures, sans répéter les derniers repas. Le tout reste gourmand et dans ses goûts.
 PROFILS : Guillaume aime le gourmand et le sucré-salé, les textures et les sauces ; il a un mini-four et aime les préparations à l'avance et les portions individuelles. Elisa : au petit-déjeuner, pas de citron, banane, chocolat ni fruits chauds (ce ne sont pas des exclusions générales). Aucune allergie connue.
 STOCK DISPONIBLE (déclaré, quantités approximatives) :
@@ -320,7 +320,8 @@ DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîner
 JOURS À VENIR ET ACTIVITÉ :
 ${nextDays(Math.ceil(planN/1.5)+1).join('\n')}
 RÈGLES :
-- Les soirs de séance, le dîner prévu est le dîner léger d'avant séance ; ajoute aussi à la liste de quoi faire le goûter renforcé et la collation de récupération de ces soirs-là (sans les compter dans le nombre de repas).
+- Les soirs de séance, le dîner prévu est le dîner léger d'avant séance ; ajoute aussi à la liste de quoi faire la collation de récupération de ces soirs-là (sans la compter dans le nombre de repas). Le goûter de ces soirs-là est le Crunch Mix programmé.
+- Les petits-déjeuners et goûters de Guillaume sont PROGRAMMÉS (routines ci-dessus) : ne les prévois pas et n'ajoute rien pour eux, leurs courses sont gérées à part.
 - Les deux objectifs permanents (diététique et originalité) s'appliquent à chaque repas. Varie protéines, légumes et cuisines d'un repas à l'autre. Adapte chaque repas à l'activité du jour.
 - Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().map(s=>s.n).join(', ')+')':''}.
 - La liste ne contient QUE ce qu'il faut acheter pour cuisiner ces repas, en quantités totales réalistes pour les portions. Ne rachète pas un produit simplement parce qu'il est épuisé : seulement s'il sert à ces repas.
@@ -362,12 +363,49 @@ $('clist').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;co
 $('cadd').addEventListener('submit',e=>{e.preventDefault();const n=$('ca-n').value.trim();if(!n)return;addCourse(n,$('ca-q').value.trim());$('ca-n').value='';$('ca-q').value=''});
 $('ccopy').addEventListener('click',async()=>{const t=RORDER.map(r=>{const its=courses.filter(c=>!c.done&&(RORDER.includes(c.ray)?c.ray:'Autre')===r);return its.length?r.toUpperCase()+'\n'+its.map(c=>'- '+c.n+(c.qty?' ('+c.qty+')':'')).join('\n'):''}).filter(Boolean).join('\n\n');if(!t)return toast('Rien à copier');try{await navigator.clipboard.writeText('COURSES FOOD LAB\n\n'+t);toast('Liste copiée')}catch(err){toast('Copie refusée par le navigateur')}});
 $('cclear').addEventListener('click',()=>{const d=courses.filter(c=>c.done);if(!d.length)return toast('Aucun article coché');delCourses(d.map(c=>c.id));log(`Courses : ${d.length} article(s) coché(s) retiré(s)`);toast(d.length+' article(s) retiré(s)')});
+// ---------- ROUTINES PROGRAMMÉES (petit-déj A/B en alternance, goûter Crunch Mix) — fiches de Guillaume
+const RL={
+ A:{titre:'Gaufres chocolat-noisette et smoothie tropical',jour:'Réchauffer 8 à 12 min au mini-four à 160-170 °C, déballé ; mixer le kit mangue-ananas-kiwi avec 100 g de skyr, 120 ml de lait et 10 g de chia pendant la chauffe. Boire un verre d’eau.',
+  lot:[['Farine T80','560 g','Épicerie'],['Flocons d’avoine','280 g','Épicerie'],['Levure chimique','4 sachets de 11 g','Épicerie'],['Purée de noisettes','168 g','Épicerie'],['Chocolat noir 70 %','112 g','Épicerie'],['Graines de chia','140 g','Épicerie'],['Sucre','56 g (facultatif)','Épicerie'],['Œufs','14','Frais'],['Beurre','70 g','Frais'],['Lait demi-écrémé','1,82 L (gaufres + 1re semaine)','Frais'],['Skyr nature','1,4 kg (gaufres + 1re semaine)','Frais'],['Mangue','1,4 kg de chair','Fruits et légumes'],['Ananas','980 g de chair','Fruits et légumes'],['Kiwis','7','Fruits et légumes'],['Gingembre frais','28 g','Fruits et légumes']],
+  s2:[['Lait demi-écrémé','840 ml (2e semaine)','Frais'],['Skyr nature','700 g (2e semaine)','Frais']]},
+ B:{titre:'Brioche perdue vanille-amande et smoothie myrtille',jour:'Réchauffer 8 à 12 min au mini-four à 160-170 °C, déballé ; mixer le kit myrtille-banane avec 150 ml de kéfir, 100 g de skyr et 5 g de lin pendant la chauffe. Boire un verre d’eau.',
+  lot:[['Farine T55','560 g','Épicerie'],['Farine T80','240 g','Épicerie'],['Levure boulangère sèche','12 g','Épicerie'],['Sucre','64 g','Épicerie'],['Amandes effilées','140 g','Épicerie'],['Lin moulu','70 g','Épicerie'],['Vanille','au goût','Épicerie'],['Œufs','18','Frais'],['Beurre','190 g','Frais'],['Lait demi-écrémé','1,05 L','Frais'],['Kéfir de lait nature','1,05 L (1re semaine)','Frais'],['Skyr nature','700 g (1re semaine)','Frais'],['Myrtilles','1,4 kg (surgelées)','Surgelés'],['Bananes','7','Fruits et légumes']],
+  s2:[['Kéfir de lait nature','1,05 L (2e semaine)','Frais'],['Skyr nature','700 g (2e semaine)','Frais']]},
+ C:{titre:'Crunch Mix',jour:'Sortir une portion congelée la veille ou le matin, la laisser revenir à température ambiante dans son emballage fermé. Emporter de l’eau et un fruit si envie.',
+  lot:[['Riz soufflé nature','280 g (2 sachets de 200 g)','Épicerie'],['Edamames grillés secs','280 g','Épicerie'],['Pois chiches grillés secs','210 g','Épicerie'],['Noix de cajou nature','140 g','Épicerie'],['Amandes nature','70 g','Épicerie'],['Graines de courge','112 g','Épicerie'],['Graines de sésame','42 g','Épicerie'],['Miel','56 g','Épicerie'],['Cerneaux de noix','70 g','Épicerie'],['Grué de cacao nature','42 g','Épicerie'],['Pommes Golden ou Granny','800 g à 1 kg (chips)','Fruits et légumes'],['Paprika et cumin','au goût','Épicerie']],s2:[]}};
+let ROUT=S.load('routines',{pdj:{v:'A',d:'',adj:0,s2:false,buy:''},gouter:{d:'',adj:0,buy:''}});
+const N14=14;
+function sinceD(d){return d?-daysTo(d):null}
+function left(k){const r=ROUT[k];if(!r.d)return null;const used=Math.max(0,sinceD(r.d)+(k==='gouter'?1:0));return Math.max(0,Math.min(N14,N14-used+(r.adj||0)))}
+function rkey(k){return k==='pdj'?ROUT.pdj.v:'C'}
+function nextKey(k){return k==='pdj'?(ROUT.pdj.v==='A'?'B':'A'):'C'}
+function saveRout(){S.save('routines',ROUT)}
+function routCtx(){const p=left('pdj'),g=left('gouter');let t='ROUTINES PROGRAMMÉES DE GUILLAUME (ne pas les remplacer) : petit-déjeuner = '+(p!=null?RL[ROUT.pdj.v].titre+' (lot en cours, '+p+' portions restantes)':'routine alternée Gaufres chocolat-noisette / Brioche perdue vanille-amande, par quinzaine')+' ; goûter = Crunch Mix sucré-salé (riz soufflé, edamames, pois chiches, fruits à coque, chips de pomme)'+(g!=null?', '+g+' portions restantes':'')+'. Leurs ingrédients en stock leur sont réservés (farines, skyr, lait, kéfir, fruits à coque, graines…) : ne les utilise qu’en petite quantité dans les autres repas.\n';return t}
+function routBuy(k){const nk=k==='pdj2'?null:nextKey(k),list=k==='pdj2'?RL[ROUT.pdj.v].s2:RL[nk].lot;let n=0;
+ for(const [nm,q,ray] of list){const s=findStock(nm);if(ray==='Épicerie'&&s&&s.lvl==='ok')continue;if(addCourse(nm,q,ray,true,{src:'routine',pour:k==='pdj2'?'petit-déj (2e semaine)':k==='pdj'?'petit-déj '+(nk==='A'?'Gaufres':'Brioche'):'Crunch Mix'}))n++}
+ if(k==='pdj2')ROUT.pdj.s2=true;else ROUT[k].buy=ROUT[k].d||'x';saveRout();log(`Courses : ${n} article(s) ajouté(s) pour ${k==='gouter'?'le Crunch Mix':'le petit-déj'}`);toast(n+' article(s) ajouté(s) aux courses');renderAll()}
+function routAlerts(){let h='';const hr=new Date().getHours(),due=[],txt=[];
+ for(const k of ['pdj','gouter']){const l=left(k),r=ROUT[k];if(l==null)continue;if(l<=3&&r.buy!==(r.d||'x')){due.push(k);txt.push(`${k==='pdj'?'petit-déj':'Crunch Mix'} : ${l?'plus que '+l+' portion'+(l>1?'s':''):'fini'}${k==='pdj'?', prochain lot '+RL[nextKey(k)].titre.split(' et ')[0].toLowerCase():''}`)}}
+ if(ROUT.pdj.d&&!ROUT.pdj.s2&&sinceD(ROUT.pdj.d)>=6&&left('pdj')>3){due.push('pdj2');txt.push('laitages de la 2e semaine de petit-déj')}
+ if(due.length)h+=`<div class="alert shop"><b>Programmés à racheter</b>${esc(txt.join(' · '))}.<br><button type="button" class="btn" data-rl="${due.join(',')}">Ajouter leurs courses</button></div>`;
+ const out=[];if(left('pdj')>0)out.push('une portion de petit-déj (au frigo)');if(left('gouter')>0)out.push('une portion de Crunch Mix');
+ if(hr>=19&&out.length)h+=`<div class="alert info"><b>Avant de dormir</b>Sors du congélateur ${out.join(' et ')}.</div>`;
+ return h}
+function renderProg(){const el=$('prog');const k=G.meal==='pdj'?'pdj':G.meal==='gouter'?'gouter':null;if(!k||who()==='e'){el.innerHTML='';return}
+ const l=left(k),key=rkey(k);el.innerHTML=`<div class="prog"><b>Programmé : ${esc(RL[key].titre)}</b>${l!=null?` <span class="q">· ${l} portion${l>1?'s':''} restante${l>1?'s':''}</span>`:''}<div class="note">${esc(RL[key].jour)}</div><div class="note">Le bouton ci-dessous propose autre chose si tu veux changer.</div></div>`}
+function renderRout(){const el=$('rout');const row=(k,lab)=>{const r=ROUT[k],l=left(k);return `<div class="rt"><div class="nm">${lab}${k==='pdj'?`<small>${esc(RL[r.v].titre)}</small>`:'<small>Crunch Mix</small>'}<small>${l==null?'Indique la date du lot en cours':l+' portion'+(l>1?'s':'')+' restante'+(l>1?'s':'')}</small></div>
+ <div class="rtc">${k==='pdj'?`<select data-rv aria-label="Recette en cours"><option value="A"${r.v==='A'?' selected':''}>Gaufres (A)</option><option value="B"${r.v==='B'?' selected':''}>Brioche (B)</option></select>`:''}<input type="date" data-rd="${k}" value="${esc(r.d)}" aria-label="Lot préparé le"><div class="row2" style="margin:0"><button type="button" class="btn gh" data-ra="${k}" data-x="-1" aria-label="Une portion de moins">−1</button><button type="button" class="btn gh" data-ra="${k}" data-x="1" aria-label="Une portion de plus">+1</button><button type="button" class="btn" data-rn="${k}">Nouveau lot fait</button></div></div></div>`};
+ const lp=left('pdj'),lg=left('gouter'),f=l=>l==null?'à régler':l+' restante'+(l>1?'s':'');const op=el.querySelector('details')?.open;el.innerHTML=`<details class="rd"${op?' open':''}><summary><b>Programmés</b><span>Petit-déj ${f(lp)} · Crunch Mix ${f(lg)}</span></summary>`+row('pdj','Petit-déjeuner')+row('gouter','Goûter')+'</details>'}
+$('rout').addEventListener('change',e=>{if(e.target.dataset.rv!=null){ROUT.pdj.v=e.target.value}else if(e.target.dataset.rd){const k=e.target.dataset.rd;ROUT[k].d=e.target.value;ROUT[k].adj=0;ROUT[k].s2=false}else return;saveRout();renderAll()});
+$('rout').addEventListener('click',e=>{const a=e.target.closest('[data-ra]');if(a){ROUT[a.dataset.ra].adj=(ROUT[a.dataset.ra].adj||0)+(+a.dataset.x);saveRout();renderAll();return}
+ const n=e.target.closest('[data-rn]');if(n){const k=n.dataset.rn;if(k==='pdj'&&ROUT.pdj.d)ROUT.pdj.v=nextKey('pdj');ROUT[k]={...ROUT[k],d:today(),adj:0,s2:false};saveRout();log(`Nouveau lot : ${RL[rkey(k)].titre}`);toast('Nouveau lot noté : 14 portions');renderAll()}});
+
 // ---------- ROUTING & INIT
 const VIEWS=['cuisiner','stock','courses','reglages'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cuisiner';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-current',x===v?'page':'false')});renderAll()}
 addEventListener('hashchange',route);
 let pending=false;
-function renderAll(){const a=document.activeElement;if(a&&a.closest&&a.closest('.ed')&&/INPUT|SELECT/.test(a.tagName)){pending=true;return}pending=false;renderAlerts();renderGen();renderStock();renderCourses();renderSettings()}
+function renderAll(){const a=document.activeElement;if(a&&a.closest&&a.closest('.ed')&&/INPUT|SELECT/.test(a.tagName)){pending=true;return}pending=false;renderRout();renderAlerts();renderGen();renderStock();renderCourses();renderSettings()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)renderAll()},0));
 syncAct();
 const UI=S.load('ui',{});if(UI.G&&UI.day===today())G={...G,props:UI.G.props||null,detail:UI.G.detail||null,busy:false};
@@ -385,7 +423,7 @@ function renderSettings(){renderPlanning();
 }
 $('keySave').addEventListener('click',()=>{const v=$('keyIn').value.trim();if(!/^sk-ant-/.test(v))return toast('Une clé Claude commence par sk-ant-');try{localStorage.setItem('fl-key',v)}catch(e){}$('keyIn').value='';toast('Clé enregistrée');renderSettings()});
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
-$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,routines:ROUT});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
 $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}
  const arr=Array.isArray(d)?d:d.stock;if(!Array.isArray(arr)||!arr.every(s=>s&&typeof s.n==='string'&&typeof s.zone==='string'))return toast('Code non reconnu');
  const clean=s=>({id:String(s.id||slug(s.n)),n:String(s.n).slice(0,80),zone:ZN[s.zone]?s.zone:'plac',lvl:LV[s.lvl]?s.lvl:'unk',qty:String(s.qty||'').slice(0,60),d:/^\d{4}-\d{2}-\d{2}$/.test(s.d||'')?s.d:'',p:!!s.p,note:String(s.note||'').slice(0,120),upd:s.upd||now()});

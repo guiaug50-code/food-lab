@@ -114,7 +114,15 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 .wp input[hidden]{display:none}
 .scan{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;font-weight:700;font-size:17px;border-radius:14px;cursor:pointer}
 .paste{margin:4px 0 12px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+.prog{background:color-mix(in srgb,var(--acc) 16%,transparent);border-radius:12px;padding:10px 12px;margin-top:12px}
+.rt{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;display:grid;gap:8px}
+.rt .nm small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.rtc{display:grid;gap:6px}
+.rd{background:var(--card);border-radius:14px;padding:4px 12px;margin-bottom:14px}
+.rd summary{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:8px 0;color:var(--ink)}
+.rd summary span{font-size:13px;color:var(--soft)}
+.rd[open]{padding-bottom:12px}
+position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.on{opacity:1}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -136,6 +144,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
    <label class="t">Pour qui ?</label><div class="chipset" id="who"></div>
   </details>
   <input id="must" list="stocklist" placeholder="Un ingrédient à utiliser ? (facultatif)" aria-label="Ingrédient à utiliser absolument"><datalist id="stocklist"></datalist>
+  <div id="prog"></div>
   <button class="btn acc" id="go">Générer des recettes</button>
   <p class="note" id="actNote"></p>
  </div>
@@ -161,6 +170,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <p class="note">Je prévois des repas équilibrés et originaux à partir de ce que tu as, et je n’ajoute que ce qui manque pour les cuisiner.</p>
  </div>
  <div id="cerr"></div>
+ <div id="rout"></div>
  <div id="plan"></div>
  <div id="clist"></div>
  <form class="add" id="cadd"><input id="ca-n" placeholder="Ajouter un article" aria-label="Article à acheter" required><input id="ca-q" placeholder="Quantité" aria-label="Quantité"><button class="btn">Ajouter</button></form>
@@ -181,7 +191,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v1.3 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v1.4 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>
