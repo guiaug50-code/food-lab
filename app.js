@@ -7,7 +7,8 @@ const SCH_LIST=obj({recettes:{type:'array',items:obj({titre:STR,duree_min:{type:
 const SCH_RECIPE=obj({titre:STR,portions:STR,duree:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']}})},etapes:ARR,conseil_activite:STR,astuce:STR,conservation:STR});
 const RAYS=['Fruits et légumes','Frais','Surgelés','Épicerie'];
 const SCH_PLAN=obj({repas:{type:'array',items:obj({jour:STR,moment:STR,titre:STR,pourquoi:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,rayon:{type:'string',enum:RAYS},en_stock:{type:'string',enum:['oui','partiel','non']},magasin:STR,conseil:STR})}})}});
-const SCH_TICKET=obj({magasin:STR,articles:{type:'array',items:obj({ticket:STR,nom:STR,quantite:STR,zone:{type:'string',enum:['frigo','congel','fl','plac']},stock_id:STR,alimentaire:{type:'boolean'},conservation_jours:{type:'integer'}})}});
+const SCH_COOK=obj({maj:{type:'array',items:obj({id:STR,reste:STR,niveau:{type:'string',enum:['ok','low','none']}})}});
+const SCH_TICKET=obj({magasin:STR,type:{type:'string',enum:['ticket','commande']},retrait:STR,articles:{type:'array',items:obj({ticket:STR,nom:STR,quantite:STR,zone:{type:'string',enum:['frigo','congel','fl','plac']},stock_id:STR,alimentaire:{type:'boolean'},conservation_jours:{type:'integer'}})}});
 function trackUsage(u){if(!u)return;const m=new Date().toISOString().slice(0,7);let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}if(c.m!==m)c={m,usd:0,n:0};c.usd+=(u.input_tokens||0)*PRICE_IN+(u.output_tokens||0)*PRICE_OUT;c.n++;try{localStorage.setItem('fl-cost',JSON.stringify(c))}catch(e){}}
 async function ask(prompt,schema,files){
  const client=new Anthropic({apiKey:apiKey(),dangerouslyAllowBrowser:true,maxRetries:2,timeout:120000});
@@ -95,6 +96,7 @@ const $=id=>document.getElementById(id);
 const S={load(k,d){try{const v=JSON.parse(localStorage.getItem('fl-'+k));return v??d}catch(e){return d}},save(k,v){try{localStorage.setItem('fl-'+k,JSON.stringify(v))}catch(e){toast('Mémoire du téléphone pleine')}}};
 let stock=S.load('stock',[]),courses=S.load('courses',[]),journal=S.load('journal',[]),days=S.load('jours',{}),repas=S.load('repas',[]),open=null,sFilter='all';
 let plan=S.load('plan',null);
+let orders=S.load('pending',[]);
 let G={act:null,h:'',meal:null,props:null,detail:null,cooked:null,busy:false,err:''};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2400)}
 const now=()=>new Date().toISOString();
@@ -115,7 +117,7 @@ function urgent(){return stock.filter(s=>s.lvl!=='none'&&((s.d&&daysTo(s.d)<=3)|
 function shopState(){const none=stock.filter(s=>s.lvl==='none');const low=stock.filter(s=>s.lvl==='low');const essOut=none.filter(s=>ESS.includes(norm(s.n)));const essLow=low.filter(s=>ESS.includes(norm(s.n)));const level=essOut.length>=2||none.length>=4?'now':(essOut.length+essLow.length>=6||none.length+low.length>=12)?'soon':'';return{none,low,essOut,essLow,level}}
 function planLeft(){return plan&&Array.isArray(plan.items)?plan.items.filter(x=>!x.done):[]}
 function renderAlerts(){
- let h=askYesterday()+routAlerts();const u=urgent();
+ let h=pendingCards()+askYesterday()+routAlerts();const u=urgent();
  if(u.length)h+=`<div class="alert dlc"><b>À finir vite</b>${u.slice(0,5).map(s=>{const d=daysTo(s.d);return esc(s.n)+(d==null?'':d<0?' (date dépassée, vérifie)':d===0?' (aujourd’hui)':d===1?' (demain)':` (${d} j)`)}).join(' · ')}<div class="note" style="margin-top:4px">Les recettes les utiliseront en premier.</div></div>`;
  const left=planLeft().length,had=plan&&plan.items&&plan.items.length;
  const lvl=left===0&&(had||shopState().level)?'now':left===1?'soon':'';
@@ -124,7 +126,7 @@ function renderAlerts(){
  if(nx)h+=`<div class="alert info"><b>Prévu au menu : ${esc(nx.titre)}</b>${esc([nx.jour,nx.moment].filter(Boolean).join(' · '))}<br><button type="button" class="btn gh" data-go="plan" data-id="${esc(nx.id)}">Voir la recette</button></div>`;
  $('alerts').innerHTML=h;
 }
-$('alerts').addEventListener('click',e=>{const rb=e.target.closest('[data-rl]');if(rb){rb.dataset.rl.split(',').forEach(routBuy);return}const pp=e.target.closest('[data-prep]');if(pp){openPrep(pp.dataset.prep);return}const y=e.target.closest('[data-y]');if(y){const d=shift(-1),pl=planning[d.getDay()];setDay(d,y.dataset.y,pl.act,pl.h);toast('Noté, j’adapte les repas');renderAll();return}const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses';else if(b.dataset.go==='plan')openPlan(b.dataset.id)});
+$('alerts').addEventListener('click',e=>{const pk=e.target.closest('[data-pick]');if(pk){pickup(pk.dataset.pick);return}const rb=e.target.closest('[data-rl]');if(rb){rb.dataset.rl.split(',').forEach(routBuy);return}const pp=e.target.closest('[data-prep]');if(pp){openPrep(pp.dataset.prep);return}const y=e.target.closest('[data-y]');if(y){const d=shift(-1),pl=planning[d.getDay()];setDay(d,y.dataset.y,pl.act,pl.h);toast('Noté, j’adapte les repas');renderAll();return}const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses';else if(b.dataset.go==='plan')openPlan(b.dataset.id)});
 // ---------- ACTIVITÉ / REPAS
 const ACTS=[['repos','Repos'],['basket','Entraînement basket'],['perso','Séance perso'],['match','Match']];
 const MEALS=[['pdj','Petit-déj'],['dej','Déjeuner'],['gouter','Goûter'],['diner','Dîner'],['recup','Après la séance']];
@@ -198,7 +200,7 @@ Ingrédients de base supposés présents : sel, poivre, eau, huile de cuisson.
 FAVORIS NOTÉS DU FOYER :
 ${fav}
 CARNET DU FOYER (titres, pour t'inspirer si c'est faisable) : ${carnet}
-${planLeft().length?'REPAS DÉJÀ PRÉVUS AU MENU (leurs ingrédients ont été achetés pour eux, garde-les si possible) : '+planLeft().map(x=>x.titre).join(' ; ')+'\n':''}DERNIERS REPAS CUISINÉS (avec note sur 10 si donnée, pour apprendre ses goûts et éviter de répéter) :
+${planLeft().length?'REPAS DÉJÀ PRÉVUS AU MENU (leurs ingrédients ont été achetés pour eux, garde-les si possible) : '+planLeft().map(x=>x.titre).join(' ; ')+'\n':''}${orders.length?'EN COMMANDE (pas encore récupéré, ne pas racheter ; utilisable à partir du retrait) : '+orders.map(o=>o.items.map(a=>a.nom).join(', ')+(o.when?' (retrait '+stamp(o.when)+')':'')).join(' ; ')+'\n':''}DERNIERS REPAS CUISINÉS (avec note sur 10 si donnée, pour apprendre ses goûts et éviter de répéter) :
 ${repas.slice(0,15).map(r=>'- '+r.titre+(r.note?' : '+r.note+'/10':'')).join('\n')||'aucun pour l’instant'}`;
 }
 // ---------- GÉNÉRATION
@@ -240,6 +242,18 @@ Réponds uniquement en JSON : {"titre":"…","portions":"…","duree":"…","ing
  try{const r=await ask(prompt,SCH_RECIPE);if(G.detail&&G.detail.p===p){G.detail.r=r;renderDetail()}}
  catch(e){if(G.detail&&G.detail.p===p){G.detail.err=errText(e);renderDetail()}}
 }
+function lvlDown(l){return{ok:'low',low:'none',unk:'low',none:'none'}[l]||'low'}
+async function cookAuto(d){const ing=d.r.ingredients||[],seen=new Set();const used=ing.map(x=>({s:findStock(x.nom),q:x.quantite||'',n:x.nom})).filter(c=>c.s&&!seen.has(c.s.id)&&seen.add(c.s.id));
+ G.cooked='busy';renderDetail();let maj=null;
+ if(used.length&&apiKey()){try{const r=await ask(`Mets à jour un stock de cuisine après une recette. Pour chaque produit, estime ce qu'il reste après avoir retiré la quantité utilisée. « reste » : quantité restante lisible (ex. « 200 g », « 3 », « ≈ ½ pot ») ou vide si inconnue ; « niveau » : ok (il en reste assez pour un autre usage), low (il en reste un peu), none (épuisé). Si la quantité en stock est inconnue, baisse prudemment d'un cran.
+RECETTE : ${d.r.titre||d.p.titre} (${d.r.portions||''})
+PRODUITS (id | nom | niveau actuel | quantité en stock | quantité utilisée) :
+${used.map(c=>`${c.s.id} | ${c.s.n} | ${LV[c.s.lvl]} | ${c.s.qty||'inconnue'} | ${c.q||'inconnue'}`).join('\n')}
+Réponds uniquement en JSON : {"maj":[{"id":"…","reste":"…","niveau":"ok|low|none"}]}`,SCH_COOK);maj=r.maj||[]}catch(e){maj=null}}
+ const prev=[],ch=[];for(const c of used){const m=maj&&maj.find(x=>x.id===c.s.id);const lvl=m&&LV[m.niveau]?m.niveau:lvlDown(c.s.lvl);const qty=lvl==='none'?'':(m?m.reste:c.s.qty)||'';
+  if(lvl===c.s.lvl&&qty===(c.s.qty||''))continue;prev.push({...c.s});putStock({...c.s,lvl,qty,p:lvl==='none'?false:c.s.p});ch.push({n:c.s.n,avant:[LV[c.s.lvl],c.s.qty].filter(Boolean).join(', '),apres:[LV[lvl],qty].filter(Boolean).join(', ')})}
+ const titre=d.r.titre||d.p.titre,rid='r'+Date.now().toString(36);repas.unshift({rid,t:now(),titre,repas:G.meal,activite:G.act,h:G.h||'',note:null});repas=repas.slice(0,200);S.save('repas',repas);markPlanDone(d.p.planId,titre);
+ log(`Repas cuisiné : ${titre}${ch.length?' — stock mis à jour ('+ch.map(x=>x.n+' : '+x.apres).join(', ')+')':''}`);G.cooked={ch,prev,rid,note:null};toast('Bon appétit ! Stock mis à jour');renderDetail();renderAll()}
 function renderDetail(scroll){
  renderProps();const el=$('detail');const d=G.detail;if(!d){el.innerHTML='';return}
  if(d.err){el.innerHTML=`<div class="alert info">${esc(d.err)}</div>`;return}
@@ -251,17 +265,19 @@ function renderDetail(scroll){
  <h4>Étapes</h4><ol>${et.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
  ${r.conseil_activite?`<div class="tip"><b>Avec ta journée :</b> ${esc(r.conseil_activite)}</div>`:''}
  ${r.astuce?`<p class="note"><b>Astuce :</b> ${esc(r.astuce)}</p>`:''}${r.conservation?`<p class="note"><b>Restes :</b> ${esc(r.conservation)}</p>`:''}
- <div class="acts"><button type="button" class="btn acc" data-r="cook">Je l’ai cuisinée</button>${missing.length?`<button type="button" class="btn gh" data-r="buy">Ajouter les ${missing.length} manquants aux courses</button>`:''}<button type="button" class="btn gh" data-r="copy">Copier la recette</button></div>`;
- if(G.cooked){h+=`<h4>Mettre le stock à jour</h4><p class="note">Pour chaque produit utilisé, dis-moi ce qu’il en reste. Rien n’est retiré sans ta confirmation.</p>`+G.cooked.map((c,j)=>`<div class="ded"><span class="nm">${esc(c.s.n)} <small>${esc(c.q)} utilisé · avant : ${LV[c.s.lvl]}${c.s.qty?', '+esc(c.s.qty):''}</small></span><div class="lvls">${[['keep','Inchangé'],['ok','Assez'],['low','Un peu'],['none','Épuisé']].map(([k,t])=>`<button type="button" class="${k==='keep'?'keep':'l-'+k}" data-ck="${j}" data-v="${k}" aria-pressed="${c.v===k}">${t}</button>`).join('')}</div></div>`).join('')+`<label class="t" for="rate" style="display:block;margin:12px 0 6px;font-weight:500">Ta note du plat (pour que je connaisse tes goûts)</label><select id="rate"><option value="">Pas de note</option>${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}"${G.rate==n?' selected':''}>${n}/10</option>`).join('')}</select><div class="acts"><button type="button" class="btn" data-r="save">Enregistrer</button></div>`}
+ <div class="acts">${G.cooked?'':'<button type="button" class="btn acc" data-r="cook">Je l’ai cuisinée</button>'}${missing.length?`<button type="button" class="btn gh" data-r="buy">Ajouter les ${missing.length} manquants aux courses</button>`:''}<button type="button" class="btn gh" data-r="copy">Copier la recette</button></div>`;
+ if(G.cooked==='busy')h+=`<p class="wait">Je mets le stock à jour…</p>`;
+ else if(G.cooked){const c=G.cooked;h+=`<div class="tip"><b>Stock mis à jour tout seul</b><ul style="margin:6px 0 0">${c.ch.length?c.ch.map(x=>`<li>${esc(x.n)} : ${esc(x.avant)} → ${esc(x.apres)}</li>`).join(''):'<li>Aucun produit du stock reconnu dans cette recette.</li>'}</ul></div><label class="t" for="rate" style="display:block;margin:12px 0 6px;font-weight:500">Ta note du plat (pour que je connaisse tes goûts)</label><select id="rate"><option value="">Pas de note</option>${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}"${c.note==n?' selected':''}>${n}/10</option>`).join('')}</select><div class="acts">${c.ch.length?'<button type="button" class="btn gh" data-r="undo">Annuler la mise à jour</button>':''}<button type="button" class="btn gh" data-r="fix">Corriger dans le Stock</button></div>`}
  el.innerHTML=h+'</div>';if(scroll)el.scrollIntoView({behavior:'smooth',block:'start'});
 }
-$('detail').addEventListener('change',e=>{if(e.target.id==='rate')G.rate=e.target.value?+e.target.value:null});
+$('detail').addEventListener('change',e=>{if(e.target.id==='rate'&&G.cooked&&G.cooked.rid){const v=e.target.value?+e.target.value:null;G.cooked.note=v;const r=repas.find(x=>x.rid===G.cooked.rid);if(r){r.note=v;S.save('repas',repas)}toast(v?'Note enregistrée':'Note retirée')}});
 $('detail').addEventListener('click',async e=>{
  const d=G.detail;if(!d||!d.r)return;
  const ck=e.target.closest('[data-ck]');if(ck){G.cooked[+ck.dataset.ck].v=ck.dataset.v;renderDetail();return}
  const a=e.target.closest('[data-r]')?.dataset.r;const ing=d.r.ingredients||[];
- if(a==='cook'){const seen=new Set();G.cooked=ing.map(x=>({s:findStock(x.nom),q:x.quantite||''})).filter(c=>c.s&&!seen.has(c.s.id)&&seen.add(c.s.id)).map(c=>({...c,v:'keep'}));if(!G.cooked.length){G.cooked=null;toast('Aucun produit du stock reconnu');log(`Repas cuisiné : ${d.r.titre||d.p.titre}`)}renderDetail()}
- else if(a==='save'){const ch=G.cooked.filter(c=>c.v!=='keep');for(const c of ch)putStock({...c.s,lvl:c.v,qty:c.v==='none'?'':c.s.qty,p:c.v==='none'?false:c.s.p});log(`Repas cuisiné : ${d.r.titre||d.p.titre}${ch.length?' — stock mis à jour ('+ch.map(c=>c.s.n+' : '+LV[c.v]).join(', ')+')':''}`);repas.unshift({t:now(),titre:d.r.titre||d.p.titre,repas:G.meal,activite:G.act,h:G.h||'',note:G.rate||null});repas=repas.slice(0,200);S.save('repas',repas);markPlanDone(d.p.planId,d.r.titre||d.p.titre);G.cooked=null;G.rate=null;toast('Bon appétit ! Stock mis à jour');renderDetail();renderAll()}
+ if(a==='cook'){if(G.cooked)return;cookAuto(d)}
+ else if(a==='undo'){const c=G.cooked;if(!c||!c.prev)return;for(const p of c.prev)putStock(p);log(`Mise à jour du stock annulée (${d.r.titre||d.p.titre})`);c.ch=[];c.prev=null;toast('Stock remis comme avant');renderDetail()}
+ else if(a==='fix'){location.hash='stock'}
  else if(a==='buy'){const m=ing.filter(x=>x.stock==='non');m.forEach(x=>addCourse(x.nom,x.quantite,null,true,{pour:d.r.titre||d.p.titre}));toast(m.length+' article(s) ajouté(s) aux courses');log(`Courses : manquants de « ${d.r.titre} » ajoutés`)}
  else if(a==='copy'){const r=d.r;const t=`${r.titre}\n${[r.portions,r.duree].filter(Boolean).join(' · ')}\n\nIngrédients\n${ing.map(x=>'- '+x.quantite+' '+x.nom).join('\n')}\n\nÉtapes\n${(r.etapes||[]).map((x,i)=>(i+1)+'. '+x).join('\n')}${r.conseil_activite?'\n\n'+r.conseil_activite:''}`;try{await navigator.clipboard.writeText(t);toast('Recette copiée')}catch(err){toast('Copie refusée par le navigateur')}}
 });
@@ -336,7 +352,7 @@ function storeFor(name){const n=norm(name);if(/surgele|frai|creme|yaourt|skyr|ke
 const BASICS=['sel','poivre','eau','sel et poivre','sel poivre'];
 function buildList(rep){const agg=new Map();
  for(const m of rep)for(const g of (m.ingredients||[])){if(!g||!g.nom)continue;const k=norm(g.nom);if(!k||BASICS.includes(k))continue;
-  const s=findStock(g.nom);let need=false,maybe=false;
+  if(pendingHas(g.nom))continue;const s=findStock(g.nom);let need=false,maybe=false;
   if(!s||s.lvl==='none')need=true;else if(g.en_stock==='non'||g.en_stock==='partiel'||s.lvl==='low')need=true;else if(s.lvl==='unk')maybe=true;
   if(!need&&!maybe)continue;
   const a=agg.get(k)||{n:g.nom,q:[],pour:[],ray:RAYS.includes(g.rayon)?g.rayon:null,mag:String(g.magasin||'').split('—')[0].trim(),tip:String(g.conseil||''),maybe:true};
@@ -490,7 +506,7 @@ function renderSettings(){renderPlanning();if(document.activeElement!==$('magTxt
 }
 $('keySave').addEventListener('click',()=>{const v=$('keyIn').value.trim();if(!/^sk-ant-/.test(v))return toast('Une clé Claude commence par sk-ant-');try{localStorage.setItem('fl-key',v)}catch(e){}$('keyIn').value='';toast('Clé enregistrée');renderSettings()});
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
-$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,routines:ROUT});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,routines:ROUT,pending:orders});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
 $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}
  const arr=Array.isArray(d)?d:d.stock;if(!Array.isArray(arr)||!arr.every(s=>s&&typeof s.n==='string'&&typeof s.zone==='string'))return toast('Code non reconnu');
  const clean=s=>({id:String(s.id||slug(s.n)),n:String(s.n).slice(0,80),zone:ZN[s.zone]?s.zone:'plac',lvl:LV[s.lvl]?s.lvl:'unk',qty:String(s.qty||'').slice(0,60),d:/^\d{4}-\d{2}-\d{2}$/.test(s.d||'')?s.d:'',p:!!s.p,note:String(s.note||'').slice(0,120),upd:s.upd||now()});
@@ -517,10 +533,11 @@ async function scanTicket(files,text){
 STOCK ACTUEL (id : nom) :
 ${stock.map(s=>s.id+' : '+s.n).join('\n')}
 Pour chaque article acheté : « ticket » = libellé tel qu'écrit ; « nom » = nom simple et clair en français (ex. « Filets de poulet », pas de marque ni de code) ; « quantite » = quantité achetée lisible (ex. « 2 x 500 g ») ; « zone » = frigo, congel (surgelés), fl (fruits et légumes frais) ou plac (épicerie, placard) ; « stock_id » = id du produit correspondant dans le stock actuel s'il existe, sinon chaîne vide ; « alimentaire » = false pour hygiène, entretien, sacs, consignes, remises ; « conservation_jours » = durée de conservation typique après achat pour un produit frais (ex. viande 3, poisson 2, yaourt 20, salade 4), 0 pour épicerie, surgelés et produits stables.
+« type » : « commande » s'il s'agit d'une commande drive ou en ligne pas encore récupérée (bon de commande, mail de confirmation, créneau de retrait), sinon « ticket » (achat déjà fait). « retrait » : date et heure de retrait ou de livraison au format AAAA-MM-JJ HH:MM si elle figure dans le document (année ${new Date().getFullYear()} si absente), sinon vide.
 Regroupe les lignes identiques. Ignore totaux, remises et moyens de paiement. N'invente rien d'illisible.${text?'\n\nCOMMANDE :\n'+text.slice(0,20000):''}
-Réponds uniquement en JSON : {"magasin":"…","articles":[{"ticket":"…","nom":"…","quantite":"…","zone":"frigo","stock_id":"","alimentaire":true,"conservation_jours":3}]}`;
+Réponds uniquement en JSON : {"magasin":"…","type":"ticket|commande","retrait":"","articles":[{"ticket":"…","nom":"…","quantite":"…","zone":"frigo","stock_id":"","alimentaire":true,"conservation_jours":3}]}`;
   const r=await ask(prompt,SCH_TICKET,fs);
-  T.items=(r.articles||[]).filter(a=>a&&a.nom).map((a,i)=>({...a,i,on:a.alimentaire!==false}));T.mag=r.magasin||'';
+  T.items=(r.articles||[]).filter(a=>a&&a.nom).map((a,i)=>({...a,i,on:a.alimentaire!==false}));T.mag=r.magasin||'';T.type=r.type==='commande'?'commande':'ticket';T.when=/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(r.retrait||'')?r.retrait.replace(' ','T'):'';
   if(!T.items.length)T.err='Je n’ai reconnu aucun article : reprends la photo bien à plat et éclairée.';
  }catch(e){T.err=e&&e.msg?e.msg:errText(e)}
  T.busy=false;renderTicket();
@@ -531,21 +548,31 @@ function renderTicket(){
  if(T.err){el.innerHTML=`<div class="alert info">${esc(T.err)}</div>`;return}
  if(!T.items){el.innerHTML='';return}
  const n=T.items.filter(a=>a.on).length;
- el.innerHTML=`<div class="card"><h2>Articles reconnus <small>${esc(T.mag)}</small></h2><p class="note" style="margin-top:0">Décoche ce qui ne va pas dans le stock.</p>`+T.items.map(a=>{const s=(a.stock_id&&stock.find(x=>x.id===a.stock_id))||findStock(a.nom);return `<div class="ci${a.on?'':' done'}"><input type="checkbox" id="tk-${a.i}" data-tk="${a.i}" ${a.on?'checked':''}><label class="nm" for="tk-${a.i}">${esc(a.nom)} <span class="q">${esc(a.quantite)}</span><small>${esc(ZN[a.zone]||'')} · ${s?'mise à jour de « '+esc(s.n)+' »':'nouveau produit'}${a.conservation_jours>0?' · à consommer sous ≈'+a.conservation_jours+' j':''}</small></label></div>`}).join('')+`<div class="row2"><button type="button" class="btn acc" id="tkOk" ${n?'':'disabled'}>Mettre à jour le stock (${n})</button><button type="button" class="btn gh" id="tkNo">Annuler</button></div></div>`;
+ el.innerHTML=`<div class="card"><h2>Articles reconnus <small>${esc(T.mag)}</small></h2><div class="chipset" style="margin-bottom:8px"><button type="button" class="chip" data-tt="ticket" aria-pressed="${T.type!=='commande'}">Déjà chez moi</button><button type="button" class="chip" data-tt="commande" aria-pressed="${T.type==='commande'}">Commande à récupérer</button></div>${T.type==='commande'?`<label class="note" for="tkWhen">Retrait prévu</label><input id="tkWhen" type="datetime-local" value="${esc(T.when||'')}" style="margin-bottom:8px">`:''}<p class="note" style="margin-top:0">Décoche ce qui ne va pas dans le stock.</p>`+T.items.map(a=>{const s=(a.stock_id&&stock.find(x=>x.id===a.stock_id))||findStock(a.nom);return `<div class="ci${a.on?'':' done'}"><input type="checkbox" id="tk-${a.i}" data-tk="${a.i}" ${a.on?'checked':''}><label class="nm" for="tk-${a.i}">${esc(a.nom)} <span class="q">${esc(a.quantite)}</span><small>${esc(ZN[a.zone]||'')} · ${s?'mise à jour de « '+esc(s.n)+' »':'nouveau produit'}${a.conservation_jours>0?' · à consommer sous ≈'+a.conservation_jours+' j':''}</small></label></div>`}).join('')+`<div class="row2"><button type="button" class="btn acc" id="tkOk" ${n?'':'disabled'}>${T.type==='commande'?'Enregistrer la commande ('+n+')':'Mettre à jour le stock ('+n+')'}</button><button type="button" class="btn gh" id="tkNo">Annuler</button></div></div>`;
 }
 function applyTicket(){
- const its=T.items.filter(a=>a.on);let up=0,nw=0,bought=[];
+ const its=T.items.filter(a=>a.on);
+ if(T.type==='commande'){const ids=[];for(const a of its){const c=courses.find(c=>!c.done&&norm(c.n)===norm(a.nom));if(c)ids.push(c.id)}if(ids.length)delCourses(ids);
+  orders.push({id:'o'+Date.now().toString(36),mag:T.mag||'Drive',when:T.when||'',items:its.map(a=>({nom:a.nom,quantite:a.quantite,zone:a.zone,stock_id:a.stock_id,conservation_jours:a.conservation_jours}))});S.save('pending',orders);
+  log(`Commande ${T.mag||''} enregistrée (${its.length} article(s), retrait ${T.when?stamp(T.when):'à confirmer'})`);toast(`Commande enregistrée : le stock sera mis à jour quand tu l’auras récupérée`);T={busy:false,err:'',items:null,mag:''};renderAll();renderTicket();return}
+ stockIn(its,'Ticket'+(T.mag?' '+T.mag:''));T={busy:false,err:'',items:null,mag:''};renderAll();renderTicket();
+}
+function stockIn(its,label){let up=0,nw=0,bought=[];
  for(const a of its){const s=(a.stock_id&&stock.find(x=>x.id===a.stock_id))||findStock(a.nom);let d='';if(a.conservation_jours>0){const x=shift(a.conservation_jours);d=dkey(x)}
   if(s){putStock({...s,lvl:'ok',qty:a.quantite||s.qty,d:d||s.d,note:s.note});up++}else{let id=slug(a.nom);if(stock.some(x=>x.id===id))id+='-'+Date.now().toString(36);putStock({id,n:a.nom,zone:a.zone,lvl:'ok',qty:a.quantite||'',d,p:false,note:d?'date estimée':''});nw++}
   const c=courses.find(c=>!c.done&&(norm(c.n)===norm(a.nom)||findStock(c.n)===(s||null)&&s));if(c)bought.push(c.id)}
  if(bought.length)delCourses(bought);
- log(`Ticket${T.mag?' '+T.mag:''} : ${up} produit(s) mis à jour, ${nw} ajouté(s)${bought.length?', '+bought.length+' retiré(s) de la liste de courses':''}`);
- toast(`Stock à jour : ${up+nw} produit(s)${bought.length?', '+bought.length+' coché(s) sur la liste':''}`);T={busy:false,err:'',items:null,mag:''};renderAll();renderTicket();
+ log(`${label} : ${up} produit(s) mis à jour, ${nw} ajouté(s)${bought.length?', '+bought.length+' retiré(s) de la liste de courses':''}`);
+ toast(`Stock à jour : ${up+nw} produit(s)${bought.length?', '+bought.length+' coché(s) sur la liste':''}`);
 }
+function pickup(id){const o=orders.find(x=>x.id===id);if(!o)return;stockIn(o.items,'Commande '+o.mag+' récupérée');orders=orders.filter(x=>x.id!==id);S.save('pending',orders);renderAll()}
+function pendingCards(){return orders.map(o=>{const w=o.when?new Date(o.when):null,due=!w||Date.now()>=w-30*60e3,lbl=w?w.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'numeric'})+' à '+w.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'date à confirmer';
+ return due?`<div class="alert shop"><b>Courses ${esc(o.mag)} à récupérer</b>Retrait ${esc(lbl)} · ${o.items.length} article(s). Le stock se met à jour quand tu confirmes.<br><button type="button" class="btn" data-pick="${esc(o.id)}">C’est récupéré</button></div>`:`<div class="alert info"><b>Commande ${esc(o.mag)} en cours</b>Retrait ${esc(lbl)} · ${o.items.length} article(s), pas encore dans le stock.</div>`}).join('')}
+function pendingHas(name){const k=norm(name);return orders.some(o=>o.items.some(a=>{const n=norm(a.nom);return n===k||(n.length>3&&k.includes(n))||(k.length>3&&n.includes(k))}))}
 $('tkFile').addEventListener('change',e=>{const f=e.target.files;if(f&&f.length)scanTicket(f);e.target.value=''});
 $('tkPaste').addEventListener('click',()=>{const t=$('tkTxt').value.trim();if(t.length<20)return toast('Colle d’abord le texte de la commande');$('tkTxt').value='';scanTicket(null,t)});
-$('tk').addEventListener('change',e=>{const i=e.target.dataset.tk;if(i==null)return;T.items[+i].on=e.target.checked;renderTicket()});
-$('tk').addEventListener('click',e=>{if(e.target.id==='tkOk')applyTicket();else if(e.target.id==='tkNo'){T.items=null;renderTicket()}});
+$('tk').addEventListener('change',e=>{if(e.target.id==='tkWhen'){T.when=e.target.value;return}const i=e.target.dataset.tk;if(i==null)return;T.items[+i].on=e.target.checked;renderTicket()});
+$('tk').addEventListener('click',e=>{const tt=e.target.closest('[data-tt]');if(tt){T.type=tt.dataset.tt;renderTicket();return}if(e.target.id==='tkOk')applyTicket();else if(e.target.id==='tkNo'){T.items=null;renderTicket()}});
 
 $('magSave').addEventListener('click',()=>{const v=$('magTxt').value.trim();S.save('mags',v||DEFMAGS);toast('Magasins enregistrés');renderAll()});
 $('magReset').addEventListener('click',()=>{S.save('mags',DEFMAGS);$('magTxt').value=DEFMAGS;toast('Liste par défaut remise')});
