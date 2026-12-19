@@ -160,7 +160,7 @@ function renderGen(){
  const cur=G.st==='fait'||G.st==='change'?'prevu':G.st;
  $('act').innerHTML=opts.map(([k,t])=>`<button type="button" class="chip" data-st="${k}" aria-pressed="${cur===k}">${t}</button>`).join('');
  $('actTime').hidden=G.act==='repos';$('actH').value=G.h||'';
- $('actNote').textContent=orgaTxt();$('actNote').hidden=!orgaTxt();
+ {const t=[busNote(),orgaTxt()].filter(Boolean).join(' ');$('actNote').textContent=t;$('actNote').hidden=!t}
  $('meal').innerHTML=ml.map(([k,t])=>`<button type="button" class="chip" data-meal="${k}" aria-pressed="${G.meal===k}">${t}</button>`).join('');
  $('who').innerHTML=Object.entries(WHO).map(([k,t])=>`<button type="button" class="chip" data-who="${k}" aria-pressed="${who()===k}">${t}</button>`).join('');
  renderProg();$('stocklist').innerHTML=stock.filter(s=>s.lvl!=='none').map(s=>`<option value="${esc(s.n)}">`).join('');
@@ -189,7 +189,7 @@ ${MEALRULE[G.meal]||''}
 ACTIVITÉ SPORTIVE DE GUILLAUME (basketteur) — sers-t'en pour adapter les quantités et les sources d'énergie, sans en faire un long discours :
 ${act}
 RÈGLES D'ADAPTATION : jour de séance ou de match (rattrapage compris) : féculents plus généreux (complets loin de la séance, plus simples et digestes près de la séance), protéine à chaque repas, gras et fibres modérés dans les 3 h avant, hydratation. Jour de repos ou séance annulée ou sautée : féculents modérés, plus de légumes, protéines normales. Lendemain de séance ou de match : repas de récupération (protéines, féculents, fruits et légumes riches en eau). Veille de match : dîner digeste avec un peu plus de féculents.
-${ev?`ORGANISATION CE SOIR (séance à ${G.h}) : déjeuner complet ; goûter vers ${ev.gouter} : c'est le Crunch Mix programmé (+ un fruit frais si faim, rien à cuisiner) ; dîner léger et digeste vers ${ev.diner} (féculents, protéine maigre, peu de gras et de fibres) ; collation de récupération vers ${ev.recup}, prête en moins de 10 minutes (laitage ou protéine + féculent + fruit, et boire). Si le repas demandé est le dîner, c'est le dîner léger d'avant séance ; si c'est « Après la séance », c'est la collation de récupération.\n`:''}${routCtx()}Ne donne aucun calcul de calories et aucun conseil médical.
+${FoodBus.sleepRule(nightToday())}${ev?`ORGANISATION CE SOIR (séance à ${G.h}) : déjeuner complet ; goûter vers ${ev.gouter} : c'est le Crunch Mix programmé (+ un fruit frais si faim, rien à cuisiner) ; dîner léger et digeste vers ${ev.diner} (féculents, protéine maigre, peu de gras et de fibres) ; collation de récupération vers ${ev.recup}, prête en moins de 10 minutes (laitage ou protéine + féculent + fruit, et boire). Si le repas demandé est le dîner, c'est le dîner léger d'avant séance ; si c'est « Après la séance », c'est la collation de récupération.\n`:''}${routCtx()}Ne donne aucun calcul de calories et aucun conseil médical.
 OBJECTIFS PERMANENTS, toujours les deux à la fois : 1) DIÉTÉTIQUE : assiettes équilibrées (légumes ou fruits à chaque repas, protéine de qualité, féculents ajustés à l'activité), cuissons légères, peu de friture et de sucre ajouté ; 2) ORIGINALITÉ : associations nouvelles, épices et cuisines du monde, textures, sans répéter les derniers repas. Le tout reste gourmand et dans ses goûts.
 PROFILS : Guillaume aime le gourmand et le sucré-salé, les textures et les sauces ; il a un mini-four et aime les préparations à l'avance et les portions individuelles. Elisa : au petit-déjeuner, pas de citron, banane, chocolat ni fruits chauds (ce ne sont pas des exclusions générales). Aucune allergie connue.
 STOCK DISPONIBLE (déclaré, quantités approximatives) :
@@ -493,18 +493,34 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)renderAll()}
 syncAct();
 const UI=S.load('ui',{});if(UI.G&&UI.day===today())G={...G,props:UI.G.props||null,detail:UI.G.detail||null,busy:false};
 addEventListener('pagehide',()=>S.save('ui',{day:today(),G:{meal:G.meal,props:G.props,detail:G.detail&&G.detail.r?G.detail:null}}));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dispatchEvent(new Event('pagehide'));else{if(!G.mealT||Date.now()-G.mealT>90*60e3){G.meal=null;G.mealT=0}renderAll()}});
-route();renderProps();if(G.detail)renderDetail();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dispatchEvent(new Event('pagehide'));else{if(!G.mealT||Date.now()-G.mealT>90*60e3){G.meal=null;G.mealT=0}renderAll();busSync()}});
+route();renderProps();if(G.detail)renderDetail();busSync();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // ---------- RÉGLAGES
 function renderPlanning(){$('wplan').innerHTML=[1,2,3,4,5,6,0].map(d=>{const p=planning[d]||{act:'repos',h:''};return `<div class="wp"><span>${DAYN[d].charAt(0).toUpperCase()+DAYN[d].slice(1)}</span><select data-wd="${d}" aria-label="Activité du ${DAYN[d]}">${ACTS.map(([k,t])=>`<option value="${k}"${p.act===k?' selected':''}>${t.replace('Entraînement basket','Basket')}</option>`).join('')}</select><input type="time" data-wh="${d}" value="${esc(p.h||'')}" aria-label="Heure du ${DAYN[d]}" ${p.act==='repos'?'hidden':''}></div>`}).join('')}
 $('wplan').addEventListener('change',e=>{const d=e.target.dataset.wd??e.target.dataset.wh;if(d==null)return;const p={...(planning[d]||{act:'repos',h:''})};if(e.target.dataset.wd!=null){p.act=e.target.value;if(p.act!=='repos'&&!p.h)p.h=p.act==='basket'?'20:30':'18:00'}else p.h=e.target.value;planning={...planning,[d]:p};S.save('planning',planning);log('Planning sportif modifié');renderAll()});
-function renderSettings(){renderPlanning();if(document.activeElement!==$('magTxt'))$('magTxt').value=mags();
+function renderSettings(){renderPlanning();renderBus();if(document.activeElement!==$('magTxt'))$('magTxt').value=mags();
  const k=apiKey();$('keyState').textContent=k?`Clé enregistrée sur ce téléphone (…${k.slice(-4)}).`:'Aucune clé enregistrée : la génération de recettes est désactivée.';
  let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}const m=new Date().toISOString().slice(0,7);
  $('cost').textContent=c.m===m?`${c.n} demande${c.n>1?'s':''} ce mois-ci, environ ${(c.usd*0.95).toFixed(2).replace('.',',')} € (estimation d’après les tokens).`:'Aucune demande ce mois-ci.';
 }
 $('keySave').addEventListener('click',()=>{const v=$('keyIn').value.trim();if(!/^sk-ant-/.test(v))return toast('Une clé Claude commence par sk-ant-');try{localStorage.setItem('fl-key',v)}catch(e){}$('keyIn').value='';toast('Clé enregistrée');renderSettings()});
+// ---------- BOÎTE AUX LETTRES (Sport + Sommeil, 19/12/2026) : lecture automatique, rien à saisir
+function ghKey(){try{return localStorage.getItem('fl-gh')||''}catch(e){return''}}
+function nightToday(){const n=S.load('nuit',null);return n&&n.date===today()?n:null}
+function busNote(){const n=nightToday(),t=days[today()],a=[];if(n&&n.bad)a.push('Nuit difficile (Sleep Lab) : repas adaptés pour tenir la journée.');if(t&&t.src==='ap')a.push('Séance du jour reçue d’Athlete Performance.');return a.join(' ')}
+async function busSync(force){const k=ghKey();if(!k||!window.Mailbox)return;if(busSync.run)return;const last=S.load('busst',{});if(!force&&last.t&&Date.now()-Date.parse(last.t)<120e3)return;busSync.run=true;
+ try{const res=await Mailbox.readAll(fetch.bind(window),k,localStorage.getItem('fl-gist'));try{localStorage.setItem('fl-gist',res.id)}catch(e){}
+  const r=FoodBus.applySport(days,planning,res.athlete_performance,today(),now());if(r.changed.length){days=r.days;S.save('jours',days);log(`Séances reçues d’Athlete Performance : ${r.changed.map(fmtD).join(', ')}`)}
+  const n=FoodBus.lastNight(res.sleep_lab,today());if(n)S.save('nuit',n);
+  S.save('busst',{t:now(),ok:true,sport:!!res.athlete_performance,sleep:!!res.sleep_lab,n:r.changed.length});if(force)toast('Boîte aux lettres lue');renderAll()}
+ catch(e){S.save('busst',{t:now(),ok:false,msg:e.message});if(force)toast(e.message);renderSettings()}
+ finally{busSync.run=false}}
+function renderBus(){const k=ghKey(),st=S.load('busst',{});const when=st.t?new Date(st.t).toLocaleString('fr-FR',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+ $('ghState').textContent=!k?'Pas encore reliée : colle ta clé GitHub ci-dessous.':!st.t?`Clé enregistrée (…${k.slice(-4)}). Première lecture à la prochaine ouverture.`:st.ok?`Reliée. Dernière lecture le ${when} : sport ${st.sport?'reçu':'pas encore envoyé'}, sommeil ${st.sleep?'reçu':'pas encore envoyé'}.`:`Dernier essai le ${when} : ${st.msg}`}
+$('ghSave').addEventListener('click',()=>{const v=$('ghIn').value.trim();if(!Mailbox.checkToken(v))return toast('Une clé GitHub commence par github_pat_ ou ghp_');try{localStorage.setItem('fl-gh',v)}catch(e){}$('ghIn').value='';S.save('busst',{});toast('Clé enregistrée');busSync(true)});
+$('ghDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-gh');localStorage.removeItem('fl-gist')}catch(e){}S.save('busst',{});toast('Boîte aux lettres déconnectée');renderSettings()});
+$('ghSync').addEventListener('click',()=>busSync(true));
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
 $('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,routines:ROUT,pending:orders});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
 $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}

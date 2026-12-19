@@ -182,6 +182,13 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 <section id="v-reglages" hidden>
  <div class="card"><h2>Mon planning sportif</h2><p class="note" style="margin-top:0">L’appli s’en sert toute seule pour adapter les quantités et l’organisation des repas. Une séance annulée, sautée ou rattrapée se signale d’un geste dans Cuisiner → Modifier.</p><div id="wplan"></div></div>
  <div class="card"><h2>Mes magasins</h2><p class="note" style="margin-top:0">Un magasin par ligne : « nom — ce qu’on y trouve ». Le premier est ton magasin principal. L’IA s’en sert pour te dire où acheter les articles rares ou moins chers.</p><textarea id="magTxt" style="min-height:190px"></textarea><div class="row2"><button type="button" class="btn" id="magSave">Enregistrer</button><button type="button" class="btn gh" id="magReset">Liste par défaut</button></div></div>
+ <div class="card"><h2>Lien avec Sport et Sommeil</h2>
+  <p class="note" style="margin-top:0">Food Lab lit tout seul tes séances (Athlete Performance) et ta nuit (Sleep Lab) à chaque ouverture : séance faite, sautée ou annulée, mauvaise nuit. Ce que tu changes à la main ici reste prioritaire.</p>
+  <p id="ghState" class="note"></p>
+  <input id="ghIn" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Clé GitHub de la boîte aux lettres">
+  <div class="row2"><button type="button" class="btn acc" id="ghSave">Enregistrer la clé</button><button type="button" class="btn gh" id="ghSync">Lire maintenant</button></div>
+  <div class="row2"><button type="button" class="btn gh" id="ghDel">Déconnecter</button></div>
+  <p class="note">Même clé dans les trois applis. Crée-la sur GitHub : Settings → Developer settings → Fine-grained tokens, droit « Gists : Read and write » seulement. Elle reste sur ce téléphone.</p></div>
  <div class="card"><h2>Clé API Claude</h2>
   <p id="keyState" class="note" style="margin-top:0"></p>
   <input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-…" aria-label="Clé API Claude">
@@ -195,10 +202,12 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v1.7 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v1.8 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>
+<script src="mailbox.js"></script>
+<script src="foodbus.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
