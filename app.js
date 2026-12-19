@@ -6,7 +6,7 @@ const obj=(p)=>({type:'object',properties:p,required:Object.keys(p),additionalPr
 const SCH_LIST=obj({recettes:{type:'array',items:obj({titre:STR,duree_min:{type:'integer'},pourquoi:STR,ingredients_stock:ARR,manque:ARR,fiche:STR})}});
 const SCH_RECIPE=obj({titre:STR,portions:STR,duree:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']}})},etapes:ARR,conseil_activite:STR,astuce:STR,conservation:STR});
 const RAYS=['Fruits et légumes','Frais','Surgelés','Épicerie'];
-const SCH_PLAN=obj({repas:{type:'array',items:obj({jour:STR,moment:STR,titre:STR,pourquoi:STR})},courses:{type:'array',items:obj({nom:STR,quantite:STR,rayon:{type:'string',enum:RAYS},pour:STR})}});
+const SCH_PLAN=obj({repas:{type:'array',items:obj({jour:STR,moment:STR,titre:STR,pourquoi:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,rayon:{type:'string',enum:RAYS},en_stock:{type:'string',enum:['oui','partiel','non']},magasin:STR,conseil:STR})}})}});
 const SCH_TICKET=obj({magasin:STR,articles:{type:'array',items:obj({ticket:STR,nom:STR,quantite:STR,zone:{type:'string',enum:['frigo','congel','fl','plac']},stock_id:STR,alimentaire:{type:'boolean'},conservation_jours:{type:'integer'}})}});
 function trackUsage(u){if(!u)return;const m=new Date().toISOString().slice(0,7);let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}if(c.m!==m)c={m,usd:0,n:0};c.usd+=(u.input_tokens||0)*PRICE_IN+(u.output_tokens||0)*PRICE_OUT;c.n++;try{localStorage.setItem('fl-cost',JSON.stringify(c))}catch(e){}}
 async function ask(prompt,schema,files){
@@ -314,13 +314,31 @@ const DAYN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 function nextDays(k){const out=[];for(let i=0;i<k;i++){const d=shift(i);let t=dayTxt(d,i===0?'aujourd’hui':'');const x=dayOf(d);if(x.act!=='repos'&&x.h&&+x.h.split(':')[0]>=17)t+=` → soir de séance : goûter renforcé vers ${hm(x.h,-4)}, dîner léger vers ${hm(x.h,-2)}, collation de récup après`;out.push(t)}return out}
 let planN=S.load('planN',5),planBusy=false,planErr='';
 function routDue(hz){const out=[];for(const k of ['pdj','gouter']){const l=left(k),r=ROUT[k];if(r.buy===(r.d||'x'))continue;if(!l||l<=hz)out.push(k)}const r=ROUT.pdj,l=left('pdj');if(r.d&&!r.s2&&l>3&&sinceD(r.d)>=6-hz)out.push('pdj2');return out}
+const DEFMAGS=`Leclerc Drive — magasin principal, toutes les courses courantes
+Lidl ou Aldi — basiques moins chers (farine, lait, œufs, skyr, beurre, conserves)
+Marché de Wazemmes (Lille, mardi, jeudi et dimanche matin) — fruits, légumes, herbes et épices moins chers
+Biocoop Vert’Tige (Lille, 23 rue des Postes) — vrac : fruits à coque, graines, riz soufflé, miel, épices
+KORO (en ligne) — gros formats moins chers au kilo : edamames et pois chiches grillés, fruits à coque, purées d’oléagineux
+Hill Bar (Lille) — grué de cacao
+Épicerie asiatique — sauces, nouilles, riz et épices introuvables ailleurs`;
+const mags=()=>S.load('mags',DEFMAGS);const MAG0=()=>(mags().split('\n')[0]||'Leclerc Drive').split('—')[0].trim();
+const BASICS=['sel','poivre','eau','sel et poivre','sel poivre'];
+function buildList(rep){const agg=new Map();
+ for(const m of rep)for(const g of (m.ingredients||[])){if(!g||!g.nom)continue;const k=norm(g.nom);if(!k||BASICS.includes(k))continue;
+  const s=findStock(g.nom);let need=false,maybe=false;
+  if(!s||s.lvl==='none')need=true;else if(g.en_stock==='non'||g.en_stock==='partiel'||s.lvl==='low')need=true;else if(s.lvl==='unk')maybe=true;
+  if(!need&&!maybe)continue;
+  const a=agg.get(k)||{n:g.nom,q:[],pour:[],ray:RAYS.includes(g.rayon)?g.rayon:null,mag:String(g.magasin||'').split('—')[0].trim(),tip:String(g.conseil||''),maybe:true};
+  if(g.quantite)a.q.push(g.quantite);const t=(m.titre||'').split(/[,(]/)[0].trim();if(t&&!a.pour.includes(t))a.pour.push(t);if(need)a.maybe=false;agg.set(k,a)}
+ let k=0;for(const a of agg.values()){const q=a.q.join(' + ')+(a.maybe?' (si tu n’en as plus)':'');if(addCourse(a.n,q,a.ray,true,{src:'plan',pour:a.pour.join(', '),mag:a.mag||MAG0(),tip:a.tip}))k++;else{const ex=courses.find(c=>!c.done&&norm(c.n)===norm(a.n));if(ex){putCourse({...ex,qty:[ex.qty,q].filter(Boolean).join(' + '),pour:[ex.pour,a.pour.join(', ')].filter(Boolean).join(' ; ')});k++}}}
+ return k}
 async function prepList(){
  const hz=Math.ceil(planN/1.5)+1,due=routDue(hz);if(due.length){const n0=courses.length;due.forEach(k=>routBuy(k));toast(`Programmés : ${courses.length-n0} article(s) ajouté(s) (petit-déj / Crunch Mix)`)}
  if(!apiKey()){planErr='Ajoute d’abord ta clé API Claude dans Réglages : les programmés sont ajoutés, mais le menu des repas a besoin de l’IA.';return renderCourses()}
  if(planBusy)return;planBusy=true;planErr='';renderCourses();
  const prompt=context()+`
 
-DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîners, en commençant au prochain repas) pour ${PORT[who()]}, puis la liste de courses pour les cuisiner.
+DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîners, en commençant au prochain repas) pour ${PORT[who()]}, et donne pour CHACUN la liste COMPLÈTE de ses ingrédients avec les quantités. L'appli calcule elle-même la liste de courses à partir de ces ingrédients et du stock.
 JOURS À VENIR ET ACTIVITÉ :
 ${nextDays(Math.ceil(planN/1.5)+1).join('\n')}
 RÈGLES :
@@ -328,18 +346,18 @@ RÈGLES :
 - Les petits-déjeuners et goûters de Guillaume sont PROGRAMMÉS (routines ci-dessus) : ne les prévois pas et n'ajoute rien pour eux, leurs courses sont gérées à part. Exception : s'il n'y a AUCUN LOT PRÊT, ajoute de quoi faire des petits-déjeuners et goûters simples jusqu'à la session de préparation (2 à 3 jours, quantités modestes).
 - Les deux objectifs permanents (diététique et originalité) s'appliquent à chaque repas. Varie protéines, légumes et cuisines d'un repas à l'autre. Adapte chaque repas à l'activité du jour.
 - Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().map(s=>s.n).join(', ')+')':''}.
-- La liste ne contient QUE ce qu'il faut acheter pour cuisiner ces repas, en quantités totales réalistes pour les portions. Ne rachète pas un produit simplement parce qu'il est épuisé : seulement s'il sert à ces repas.
-- Si un produit « à vérifier » est nécessaire, ajoute-le avec « si tu n'en as plus » dans la quantité.
-- Sel, poivre, eau et huile sont supposés présents.
-- Déjà sur la liste (ne pas les rajouter) : ${courses.filter(c=>!c.done).map(c=>c.n).join(', ')||'rien'}.
-- Pour chaque article, « pour » cite le ou les repas concernés en quelques mots.
-Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase"}],"courses":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","pour":"…"}]}`;
+- INGRÉDIENTS : n'oublie RIEN, y compris la viande ou le poisson, les matières grasses (huile, beurre), les aromates, épices, sauces et condiments. Quantités pour les portions demandées. Seuls sel, poivre et eau peuvent être omis. Nom simple et générique (ex. « Filets de poulet », « Huile d'olive »).
+- « en_stock » : « oui » seulement si le stock disponible en a assez pour ce repas, « partiel » s'il en reste un peu, « non » sinon.
+- « magasin » : choisis dans MES MAGASINS ci-dessous le meilleur endroit pour cet ingrédient (le magasin principal par défaut ; un autre s'il est introuvable au principal, nettement moins cher, ou intéressant en gros format). « conseil » : quelques mots seulement si c'est utile (ex. « moins cher en vrac », « prendre le format 1 kg, sert aussi aux petits-déj »), sinon vide. N'invente aucun prix.
+MES MAGASINS :
+${mags()}
+Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase","ingredients":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","en_stock":"oui|partiel|non","magasin":"…","conseil":""}]}]}`;
  try{
   const r=await ask(prompt,SCH_PLAN);
-  const items=(r.repas||[]).slice(0,10).map((x,i)=>({id:'p'+Date.now().toString(36)+i,jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),pourquoi:String(x.pourquoi||''),done:false})).filter(x=>x.titre);
+  const items=(r.repas||[]).slice(0,12).map((x,i)=>({id:'p'+Date.now().toString(36)+i,jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),pourquoi:String(x.pourquoi||''),ing:(x.ingredients||[]).map(g=>({n:String(g.nom||''),q:String(g.quantite||'')})),done:false})).filter(x=>x.titre);
   plan={t:now(),items};S.save('plan',plan);
   courses=courses.filter(c=>c.done||c.src!=='plan');S.save('courses',courses);
-  let k=0;(r.courses||[]).forEach(c=>{if(c&&c.nom&&addCourse(String(c.nom),String(c.quantite||''),RAYS.includes(c.rayon)?c.rayon:null,true,{src:'plan',pour:String(c.pour||'')}))k++});
+  const k=buildList(r.repas||[]);
   log(`Courses : menu de ${items.length} repas et ${k} article(s) préparés`);toast(`${items.length} repas prévus, ${k} article(s) à acheter`);
  }catch(e){planErr=errText(e)}
  planBusy=false;renderAll();
@@ -352,21 +370,22 @@ function renderCourses(){
  $('cerr').innerHTML=planErr?`<div class="alert info">${esc(planErr)}</div>`:'';
  const its=plan&&plan.items||[];
  $('plan').innerHTML=its.length?`<h2>Menu prévu <small>${its.filter(x=>!x.done).length} à cuisiner</small></h2>`+its.map(x=>`<div class="ci${x.done?' done':''}" data-pl="${esc(x.id)}"><input type="checkbox" id="pl-${esc(x.id)}" ${x.done?'checked':''} aria-label="Cuisiné : ${esc(x.titre)}"><label class="nm" for="pl-${esc(x.id)}">${esc(x.titre)}<small>${esc([x.jour,x.moment].filter(Boolean).join(' · '))}</small></label>${x.done?'':`<button type="button" class="btn gh" data-act="recipe">Recette</button>`}</div>`).join(''):'';
- $('clist').innerHTML=courses.length?`<h2>À acheter <small>${todo}</small></h2>`+RORDER.map(r=>{const its=courses.filter(c=>(RORDER.includes(c.ray)?c.ray:'Autre')===r).sort((a,b)=>(a.done-b.done)||a.n.localeCompare(b.n,'fr'));if(!its.length)return'';return `<h3 class="ray">${r}</h3>`+its.map(c=>`<div class="ci${c.done?' done':''}" data-id="${esc(c.id)}"><input type="checkbox" id="c-${esc(c.id)}" ${c.done?'checked':''} aria-label="Acheté : ${esc(c.n)}"><label class="nm" for="c-${esc(c.id)}">${esc(c.n)}${c.qty?` <span class="q">${esc(c.qty)}</span>`:''}${c.pour?`<small>pour ${esc(c.pour)}</small>`:''}</label>${c.done?`<button type="button" class="btn gh" data-act="tostock">Au stock</button>`:''}<button type="button" class="ic" data-act="rm" aria-label="Retirer ${esc(c.n)}">✕</button></div>`).join('')}).join(''):'<p class="empty">Liste vide. Choisis un nombre de repas et touche « Préparer la liste ».</p>';
+ const cg=S.load('cgroup','mag'),magOf=c=>(c.mag||MAG0()),groups=cg==='mag'?[...new Set(courses.map(magOf))].sort((a,b)=>(a===MAG0()?-1:b===MAG0()?1:a.localeCompare(b,'fr'))):RORDER,inG=(c,g)=>cg==='mag'?magOf(c)===g:(RORDER.includes(c.ray)?c.ray:'Autre')===g;
+ $('clist').innerHTML=courses.length?`<h2>À acheter <small>${todo}</small></h2><div class="chipset" id="cg" style="margin-bottom:6px"><button type="button" class="chip" data-cg="mag" aria-pressed="${cg==='mag'}">Par magasin</button><button type="button" class="chip" data-cg="ray" aria-pressed="${cg==='ray'}">Par rayon</button></div>`+groups.map(r=>{const its=courses.filter(c=>inG(c,r)).sort((a,b)=>(a.done-b.done)||(cg==='mag'?RORDER.indexOf(a.ray)-RORDER.indexOf(b.ray):0)||a.n.localeCompare(b.n,'fr'));if(!its.length)return'';return `<h3 class="ray">${esc(r)} <span class="q">${its.filter(c=>!c.done).length}</span></h3>`+its.map(c=>`<div class="ci${c.done?' done':''}" data-id="${esc(c.id)}"><input type="checkbox" id="c-${esc(c.id)}" ${c.done?'checked':''} aria-label="Acheté : ${esc(c.n)}"><label class="nm" for="c-${esc(c.id)}">${esc(c.n)}${c.qty?` <span class="q">${esc(c.qty)}</span>`:''}${c.pour?`<small>pour ${esc(c.pour)}</small>`:''}${c.tip||(cg==='ray'&&c.mag&&c.mag!==MAG0())?`<small class="tip">${esc([cg==='ray'&&c.mag!==MAG0()?c.mag:'',c.tip].filter(Boolean).join(' · '))}</small>`:''}</label>${c.done?`<button type="button" class="btn gh" data-act="tostock">Au stock</button>`:''}<button type="button" class="ic" data-act="rm" aria-label="Retirer ${esc(c.n)}">✕</button></div>`).join('')}).join(''):'<p class="empty">Liste vide. Choisis un nombre de repas et touche « Préparer la liste ».</p>';
  $('t-courses').innerHTML='Courses'+(todo?` <b>${todo}</b>`:'');
 }
 $('cprep').addEventListener('click',prepList);
 $('pn').addEventListener('click',e=>{const b=e.target.closest('[data-pn]');if(!b)return;planN=+b.dataset.pn;S.save('planN',planN);renderCourses()});
 $('plan').addEventListener('click',e=>{const row=e.target.closest('[data-pl]');if(row&&e.target.closest('[data-act=recipe]'))openPlan(row.dataset.pl)});
 $('plan').addEventListener('change',e=>{const row=e.target.closest('[data-pl]');const x=plan&&plan.items.find(y=>y.id===row?.dataset.pl);if(x){x.done=e.target.checked;S.save('plan',plan);renderAll()}});
-$('clist').addEventListener('click',e=>{
+$('clist').addEventListener('click',e=>{const g=e.target.closest('[data-cg]');if(g){S.save('cgroup',g.dataset.cg);renderCourses();return}
  const row=e.target.closest('.ci');if(!row)return;const c=courses.find(x=>x.id===row.dataset.id);if(!c)return;const a=e.target.closest('[data-act]')?.dataset.act;
  if(a==='rm'){delCourses([c.id],`Courses : ${c.n} retiré`)}
  else if(a==='tostock'){const s=findStock(c.n);const zone=s?s.zone:({'Frais':'frigo','Surgelés':'congel','Fruits et légumes':'fl'}[c.ray]||'plac');const it=s?{...s,lvl:'ok',qty:c.qty||'',d:''}:{id:slug(c.n),n:c.n,zone,lvl:'ok',qty:c.qty||'',d:'',p:false,note:''};putStock(it,`${c.n} reçu et mis au stock${c.qty?' ('+c.qty+')':''}`);delCourses([c.id]);open=it.id;toast(c.n+' mis au stock : ajoute sa date dans Stock')}
 });
 $('clist').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;const row=e.target.closest('.ci');const c=courses.find(x=>x.id===row?.dataset.id);if(c)putCourse({...c,done:e.target.checked},`Courses : ${c.n} ${e.target.checked?'acheté':'décoché'}`)});
 $('cadd').addEventListener('submit',e=>{e.preventDefault();const n=$('ca-n').value.trim();if(!n)return;addCourse(n,$('ca-q').value.trim());$('ca-n').value='';$('ca-q').value=''});
-$('ccopy').addEventListener('click',async()=>{const t=RORDER.map(r=>{const its=courses.filter(c=>!c.done&&(RORDER.includes(c.ray)?c.ray:'Autre')===r);return its.length?r.toUpperCase()+'\n'+its.map(c=>'- '+c.n+(c.qty?' ('+c.qty+')':'')).join('\n'):''}).filter(Boolean).join('\n\n');if(!t)return toast('Rien à copier');try{await navigator.clipboard.writeText('COURSES FOOD LAB\n\n'+t);toast('Liste copiée')}catch(err){toast('Copie refusée par le navigateur')}});
+$('ccopy').addEventListener('click',async()=>{const by=new Map();for(const c of courses.filter(c=>!c.done)){const m=c.mag||MAG0();if(!by.has(m))by.set(m,[]);by.get(m).push(c)}const t=[...by.entries()].map(([m,its])=>m.toUpperCase()+'\n'+its.sort((a,b)=>RORDER.indexOf(a.ray)-RORDER.indexOf(b.ray)).map(c=>'- '+c.n+(c.qty?' ('+c.qty+')':'')+(c.tip?' — '+c.tip:'')).join('\n')).join('\n\n');if(!t)return toast('Rien à copier');try{await navigator.clipboard.writeText('COURSES FOOD LAB\n\n'+t);toast('Liste copiée')}catch(err){toast('Copie refusée par le navigateur')}});
 $('cclear').addEventListener('click',()=>{const d=courses.filter(c=>c.done);if(!d.length)return toast('Aucun article coché');delCourses(d.map(c=>c.id));log(`Courses : ${d.length} article(s) coché(s) retiré(s)`);toast(d.length+' article(s) retiré(s)')});
 // ---------- ROUTINES PROGRAMMÉES (petit-déj A/B en alternance, goûter Crunch Mix) — fiches de Guillaume
 const RL={
@@ -378,6 +397,7 @@ const RL={
   s2:[['Kéfir de lait nature','1,05 L (2e semaine)','Frais'],['Skyr nature','700 g (2e semaine)','Frais']]},
  C:{titre:'Crunch Mix',jour:'Sortir une portion congelée la veille ou le matin, la laisser revenir à température ambiante dans son emballage fermé. Emporter de l’eau et un fruit si envie.',
   lot:[['Riz soufflé nature','280 g (2 sachets de 200 g)','Épicerie'],['Edamames grillés secs','280 g','Épicerie'],['Pois chiches grillés secs','210 g','Épicerie'],['Noix de cajou nature','140 g','Épicerie'],['Amandes nature','70 g','Épicerie'],['Graines de courge','112 g','Épicerie'],['Graines de sésame','42 g','Épicerie'],['Miel','56 g','Épicerie'],['Cerneaux de noix','70 g','Épicerie'],['Grué de cacao nature','42 g','Épicerie'],['Pommes Golden ou Granny','800 g à 1 kg (chips)','Fruits et légumes'],['Paprika et cumin','au goût','Épicerie']],s2:[]}};
+const RMAG=(()=>{const m={},B='Biocoop Vert’Tige',K='KORO',H='Hill Bar';['Riz soufflé nature','Noix de cajou nature','Amandes nature','Graines de courge','Graines de sésame','Miel','Cerneaux de noix','Graines de chia','Lin moulu','Purée de noisettes','Amandes effilées'].forEach(x=>m[norm(x)]=B);['Edamames grillés secs','Pois chiches grillés secs'].forEach(x=>m[norm(x)]=K);m[norm('Grué de cacao nature')]=H;return m})();
 let ROUT=S.load('routines',{pdj:{v:'A',d:'',adj:0,s2:false,buy:''},gouter:{d:'',adj:0,buy:''}});
 const N14=14;
 function sinceD(d){return d?-daysTo(d):null}
@@ -387,7 +407,7 @@ function nextKey(k){return k==='pdj'?(ROUT.pdj.v==='A'?'B':'A'):'C'}
 function saveRout(){S.save('routines',ROUT)}
 function routCtx(){const p=left('pdj'),g=left('gouter');const none=[p==null||p===0?'petit-déjeuner':'',g==null||g===0?'goûter':''].filter(Boolean);let t='ROUTINES PROGRAMMÉES DE GUILLAUME (ne pas les remplacer) : petit-déjeuner = '+(p!=null?RL[ROUT.pdj.v].titre+' (lot en cours, '+p+' portions restantes)':'routine alternée Gaufres chocolat-noisette / Brioche perdue vanille-amande, par quinzaine')+' ; goûter = Crunch Mix sucré-salé (riz soufflé, edamames, pois chiches, fruits à coque, chips de pomme)'+(g!=null?', '+g+' portions restantes':'')+'. Leurs ingrédients en stock leur sont réservés (farines, skyr, lait, kéfir, fruits à coque, graines…) : ne les utilise qu’en petite quantité dans les autres repas.\n'+(none.length?`AUCUN LOT PRÊT pour : ${none.join(' et ')} (session de préparation prévue ${prepDay()}). En attendant, un ${none.join(' ou ')} demandé doit être rapide (moins de 10 min, sans cuisson longue), dans l'esprit de la routine (glucides + protéines + fruit).\n`:'');return t}
 function routBuy(k){const nk=k==='pdj2'?null:ROUT[k].d?nextKey(k):rkey(k),list=k==='pdj2'?RL[ROUT.pdj.v].s2:RL[nk].lot;let n=0;
- for(const [nm,q,ray] of list){const s=findStock(nm);if(ray==='Épicerie'&&s&&s.lvl==='ok')continue;if(addCourse(nm,q,ray,true,{src:'routine',pour:k==='pdj2'?'petit-déj (2e semaine)':k==='pdj'?'petit-déj '+(nk==='A'?'Gaufres':'Brioche'):'Crunch Mix'}))n++}
+ for(const [nm,q,ray] of list){const s=findStock(nm);if(ray==='Épicerie'&&s&&s.lvl==='ok')continue;if(addCourse(nm,q,ray,true,{src:'routine',mag:RMAG[norm(nm)]||MAG0(),pour:k==='pdj2'?'petit-déj (2e semaine)':k==='pdj'?'petit-déj '+(nk==='A'?'Gaufres':'Brioche'):'Crunch Mix'}))n++}
  if(k==='pdj2')ROUT.pdj.s2=true;else ROUT[k].buy=ROUT[k].d||'x';if(k!=='pdj2'){ROUT[k].next=nk}saveRout();log(`Courses : ${n} article(s) ajouté(s) pour ${k==='gouter'?'le Crunch Mix':'le petit-déj'}`);toast(n+' article(s) ajouté(s) aux courses');renderAll()}
 function routAlerts(){let h=noneCard();const hr=new Date().getHours(),due=[],txt=[];
  for(const k of ['pdj','gouter']){const l=left(k),r=ROUT[k];if(!l)continue;if(l<=3&&r.buy!==(r.d||'x')){due.push(k);txt.push(`${k==='pdj'?'petit-déj':'Crunch Mix'} : ${l?'plus que '+l+' portion'+(l>1?'s':''):'fini'}${k==='pdj'?', prochain lot '+RL[nextKey(k)].titre.split(' et ')[0].toLowerCase():''}`)}}
@@ -451,7 +471,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 // ---------- RÉGLAGES
 function renderPlanning(){$('wplan').innerHTML=[1,2,3,4,5,6,0].map(d=>{const p=planning[d]||{act:'repos',h:''};return `<div class="wp"><span>${DAYN[d].charAt(0).toUpperCase()+DAYN[d].slice(1)}</span><select data-wd="${d}" aria-label="Activité du ${DAYN[d]}">${ACTS.map(([k,t])=>`<option value="${k}"${p.act===k?' selected':''}>${t.replace('Entraînement basket','Basket')}</option>`).join('')}</select><input type="time" data-wh="${d}" value="${esc(p.h||'')}" aria-label="Heure du ${DAYN[d]}" ${p.act==='repos'?'hidden':''}></div>`}).join('')}
 $('wplan').addEventListener('change',e=>{const d=e.target.dataset.wd??e.target.dataset.wh;if(d==null)return;const p={...(planning[d]||{act:'repos',h:''})};if(e.target.dataset.wd!=null){p.act=e.target.value;if(p.act!=='repos'&&!p.h)p.h=p.act==='basket'?'20:30':'18:00'}else p.h=e.target.value;planning={...planning,[d]:p};S.save('planning',planning);log('Planning sportif modifié');renderAll()});
-function renderSettings(){renderPlanning();
+function renderSettings(){renderPlanning();if(document.activeElement!==$('magTxt'))$('magTxt').value=mags();
  const k=apiKey();$('keyState').textContent=k?`Clé enregistrée sur ce téléphone (…${k.slice(-4)}).`:'Aucune clé enregistrée : la génération de recettes est désactivée.';
  let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}const m=new Date().toISOString().slice(0,7);
  $('cost').textContent=c.m===m?`${c.n} demande${c.n>1?'s':''} ce mois-ci, environ ${(c.usd*0.95).toFixed(2).replace('.',',')} € (estimation d’après les tokens).`:'Aucune demande ce mois-ci.';
@@ -514,3 +534,6 @@ $('tkFile').addEventListener('change',e=>{const f=e.target.files;if(f&&f.length)
 $('tkPaste').addEventListener('click',()=>{const t=$('tkTxt').value.trim();if(t.length<20)return toast('Colle d’abord le texte de la commande');$('tkTxt').value='';scanTicket(null,t)});
 $('tk').addEventListener('change',e=>{const i=e.target.dataset.tk;if(i==null)return;T.items[+i].on=e.target.checked;renderTicket()});
 $('tk').addEventListener('click',e=>{if(e.target.id==='tkOk')applyTicket();else if(e.target.id==='tkNo'){T.items=null;renderTicket()}});
+
+$('magSave').addEventListener('click',()=>{const v=$('magTxt').value.trim();S.save('mags',v||DEFMAGS);toast('Magasins enregistrés');renderAll()});
+$('magReset').addEventListener('click',()=>{S.save('mags',DEFMAGS);$('magTxt').value=DEFMAGS;toast('Liste par défaut remise')});
