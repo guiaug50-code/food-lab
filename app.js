@@ -309,7 +309,7 @@ $('sadd').addEventListener('submit',e=>{e.preventDefault();const n=$('sa-n').val
 // ---------- COURSES
 const RORDER=['Fruits et légumes','Frais','Surgelés','Épicerie','Autre'];
 function guessRay(x){const s=findStock(x);if(s)return RAY[s.zone];const n=norm(x);if(/surgele/.test(n))return'Surgelés';if(/poulet|boeuf|porc|chipolata|lardon|jambon|bacon|chorizo|saumon|colin|crevette|cabillaud|oeuf|lait|creme|beurre|fromage|parmesan|comte|cheddar|emmental|mozzarella|burrata|reblochon|mascarpone|yaourt|skyr|kefir|pate feuilletee|pate brisee/.test(n))return'Frais';if(/pomme|poire|banane|ananas|mangue|kiwi|peche|nectarine|framboise|myrtille|citron|carotte|courgette|aubergine|poivron|brocoli|champignon|oignon|echalote|\bail\b|gingembre|poireau|patate|tomate$|figue|betterave|thym|epinard|salade|persil|coriandre/.test(n))return'Fruits et légumes';return'Épicerie'}
-function addCourse(n,qty,ray,silent,extra){const k=norm(n);const ex=courses.find(c=>norm(c.n)===k&&!c.done);if(ex){if(!silent)toast(n+' est déjà sur la liste');return false}putCourse({id:slug(n)+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,qty:qty||'',ray:ray||guessRay(n),done:false,...(extra||{})},silent?null:`Courses : ${n} ajouté`);if(!silent)toast(n+' ajouté aux courses');return true}
+function addCourse(n,qty,ray,silent,extra){if(!extra||!extra.mag){const sf=storeFor(n);extra={...(extra||{}),...(sf||{})}}const k=norm(n);const ex=courses.find(c=>norm(c.n)===k&&!c.done);if(ex){if(!silent)toast(n+' est déjà sur la liste');return false}putCourse({id:slug(n)+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,qty:qty||'',ray:ray||guessRay(n),done:false,...(extra||{})},silent?null:`Courses : ${n} ajouté`);if(!silent)toast(n+' ajouté aux courses');return true}
 const DAYN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 function nextDays(k){const out=[];for(let i=0;i<k;i++){const d=shift(i);let t=dayTxt(d,i===0?'aujourd’hui':'');const x=dayOf(d);if(x.act!=='repos'&&x.h&&+x.h.split(':')[0]>=17)t+=` → soir de séance : goûter renforcé vers ${hm(x.h,-4)}, dîner léger vers ${hm(x.h,-2)}, collation de récup après`;out.push(t)}return out}
 let planN=S.load('planN',5),planBusy=false,planErr='';
@@ -317,11 +317,19 @@ function routDue(hz){const out=[];for(const k of ['pdj','gouter']){const l=left(
 const DEFMAGS=`Leclerc Drive — magasin principal, toutes les courses courantes
 Lidl ou Aldi — basiques moins chers (farine, lait, œufs, skyr, beurre, conserves)
 Marché de Wazemmes (Lille, mardi, jeudi et dimanche matin) — fruits, légumes, herbes et épices moins chers
-Biocoop Vert’Tige (Lille, 23 rue des Postes) — vrac : fruits à coque, graines, riz soufflé, miel, épices
+Biocoop Vert’Tige (Lille, 23 rue des Postes) — vrac : fruits secs et à coque, graines, flocons, riz soufflé, céréales, légumineuses sèches, épices, miel
 KORO (en ligne) — gros formats moins chers au kilo : edamames et pois chiches grillés, fruits à coque, purées d’oléagineux
 Hill Bar (Lille) — grué de cacao
 Épicerie asiatique — sauces, nouilles, riz et épices introuvables ailleurs`;
-const mags=()=>S.load('mags',DEFMAGS);const MAG0=()=>(mags().split('\n')[0]||'Leclerc Drive').split('—')[0].trim();
+const mags=()=>S.load('mags',DEFMAGS);
+// Règles sûres : où acheter selon le type de produit (priment sur le choix de l'IA)
+const SRULES=[
+ [/edamame|poi chiche grille|feve grillee|legumineuse grillee/,'koro','Introuvable au supermarché · commande en ligne 4 à 7 jours avant'],
+ [/grue de cacao|eclat de feve de cacao/,'hill bar','Rare · à réserver en ligne'],
+ [/miso|gochujang|udon|kimchi|nori|panko|mirin|furikake|sauce huitre|nuoc mam|sauce poisson|pate de curry|garam masala|sauce hoisin|vinaigre de riz/,'asiatique','Plus sûr et moins cher en épicerie asiatique'],
+ [/cajou|amande|noisette|\bnoi\b|noix|pistache|cacahuete|graine|sesame|chia|\blin\b|courge|tournesol|raisin sec|abricot sec|datte|figue seche|cranberr|baie de goji|flocon|avoine|riz souffle|lentille|poi chiche|haricot sec|quinoa|boulgour|semoule|sarrasin|epice|cumin|paprika|curcuma|cannelle|garam|curry|gingembre moulu|puree de noisette|puree d amande|puree de cajou|beurre de cacahuete|noi de coco rapee|cacao en poudre|\bmiel\b/,'vrac','En vrac, au poids exact : moins cher que les petits sachets']];
+function magBy(kw){const ls=mags().split('\n').map(l=>l.trim()).filter(Boolean);const l=ls.find(x=>norm(x).includes(norm(kw)));return l?l.split('—')[0].trim():null}
+function storeFor(name){const n=norm(name);if(/surgele|frai|creme|yaourt|skyr|kefir|conserve|boite|cuit/.test(n)&&!/edamame/.test(n))return null;for(const [re,kw,tip] of SRULES){if(re.test(n)){const m=magBy(kw);if(m)return{mag:m,tip}}}return null}const MAG0=()=>(mags().split('\n')[0]||'Leclerc Drive').split('—')[0].trim();
 const BASICS=['sel','poivre','eau','sel et poivre','sel poivre'];
 function buildList(rep){const agg=new Map();
  for(const m of rep)for(const g of (m.ingredients||[])){if(!g||!g.nom)continue;const k=norm(g.nom);if(!k||BASICS.includes(k))continue;
@@ -330,7 +338,7 @@ function buildList(rep){const agg=new Map();
   if(!need&&!maybe)continue;
   const a=agg.get(k)||{n:g.nom,q:[],pour:[],ray:RAYS.includes(g.rayon)?g.rayon:null,mag:String(g.magasin||'').split('—')[0].trim(),tip:String(g.conseil||''),maybe:true};
   if(g.quantite)a.q.push(g.quantite);const t=(m.titre||'').split(/[,(]/)[0].trim();if(t&&!a.pour.includes(t))a.pour.push(t);if(need)a.maybe=false;agg.set(k,a)}
- let k=0;for(const a of agg.values()){const q=a.q.join(' + ')+(a.maybe?' (si tu n’en as plus)':'');if(addCourse(a.n,q,a.ray,true,{src:'plan',pour:a.pour.join(', '),mag:a.mag||MAG0(),tip:a.tip}))k++;else{const ex=courses.find(c=>!c.done&&norm(c.n)===norm(a.n));if(ex){putCourse({...ex,qty:[ex.qty,q].filter(Boolean).join(' + '),pour:[ex.pour,a.pour.join(', ')].filter(Boolean).join(' ; ')});k++}}}
+ let k=0;for(const a of agg.values()){const q=a.q.join(' + ')+(a.maybe?' (si tu n’en as plus)':'');const sf=storeFor(a.n);if(addCourse(a.n,q,a.ray,true,{src:'plan',pour:a.pour.join(', '),mag:sf?sf.mag:(a.mag&&mags().includes(a.mag)?a.mag:MAG0()),tip:sf?sf.tip:a.tip}))k++;else{const ex=courses.find(c=>!c.done&&norm(c.n)===norm(a.n));if(ex){putCourse({...ex,qty:[ex.qty,q].filter(Boolean).join(' + '),pour:[ex.pour,a.pour.join(', ')].filter(Boolean).join(' ; ')});k++}}}
  return k}
 async function prepList(){
  const hz=Math.ceil(planN/1.5)+1,due=routDue(hz);if(due.length){const n0=courses.length;due.forEach(k=>routBuy(k));toast(`Programmés : ${courses.length-n0} article(s) ajouté(s) (petit-déj / Crunch Mix)`)}
@@ -348,7 +356,7 @@ RÈGLES :
 - Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().map(s=>s.n).join(', ')+')':''}.
 - INGRÉDIENTS : n'oublie RIEN, y compris la viande ou le poisson, les matières grasses (huile, beurre), les aromates, épices, sauces et condiments. Quantités pour les portions demandées. Seuls sel, poivre et eau peuvent être omis. Nom simple et générique (ex. « Filets de poulet », « Huile d'olive »).
 - « en_stock » : « oui » seulement si le stock disponible en a assez pour ce repas, « partiel » s'il en reste un peu, « non » sinon.
-- « magasin » : choisis dans MES MAGASINS ci-dessous le meilleur endroit pour cet ingrédient (le magasin principal par défaut ; un autre s'il est introuvable au principal, nettement moins cher, ou intéressant en gros format). « conseil » : quelques mots seulement si c'est utile (ex. « moins cher en vrac », « prendre le format 1 kg, sert aussi aux petits-déj »), sinon vide. N'invente aucun prix.
+- « magasin » : choisis dans MES MAGASINS ci-dessous le meilleur endroit pour cet ingrédient (le magasin principal par défaut ; un autre s'il est introuvable au principal, nettement moins cher, ou intéressant en gros format). « conseil » : quelques mots seulement si c'est utile (ex. « moins cher en vrac », « prendre le format 1 kg, sert aussi aux petits-déj »), sinon vide. N'invente aucun prix. Règles fixes : fruits secs, fruits à coque, graines, flocons, légumineuses sèches et épices au magasin VRAC ; edamames et pois chiches grillés chez KORO ; grué de cacao chez Hill Bar ; produits asiatiques rares en épicerie asiatique ; produits frais et courants au magasin principal.
 MES MAGASINS :
 ${mags()}
 Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase","ingredients":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","en_stock":"oui|partiel|non","magasin":"…","conseil":""}]}]}`;
@@ -407,7 +415,7 @@ function nextKey(k){return k==='pdj'?(ROUT.pdj.v==='A'?'B':'A'):'C'}
 function saveRout(){S.save('routines',ROUT)}
 function routCtx(){const p=left('pdj'),g=left('gouter');const none=[p==null||p===0?'petit-déjeuner':'',g==null||g===0?'goûter':''].filter(Boolean);let t='ROUTINES PROGRAMMÉES DE GUILLAUME (ne pas les remplacer) : petit-déjeuner = '+(p!=null?RL[ROUT.pdj.v].titre+' (lot en cours, '+p+' portions restantes)':'routine alternée Gaufres chocolat-noisette / Brioche perdue vanille-amande, par quinzaine')+' ; goûter = Crunch Mix sucré-salé (riz soufflé, edamames, pois chiches, fruits à coque, chips de pomme)'+(g!=null?', '+g+' portions restantes':'')+'. Leurs ingrédients en stock leur sont réservés (farines, skyr, lait, kéfir, fruits à coque, graines…) : ne les utilise qu’en petite quantité dans les autres repas.\n'+(none.length?`AUCUN LOT PRÊT pour : ${none.join(' et ')} (session de préparation prévue ${prepDay()}). En attendant, un ${none.join(' ou ')} demandé doit être rapide (moins de 10 min, sans cuisson longue), dans l'esprit de la routine (glucides + protéines + fruit).\n`:'');return t}
 function routBuy(k){const nk=k==='pdj2'?null:ROUT[k].d?nextKey(k):rkey(k),list=k==='pdj2'?RL[ROUT.pdj.v].s2:RL[nk].lot;let n=0;
- for(const [nm,q,ray] of list){const s=findStock(nm);if(ray==='Épicerie'&&s&&s.lvl==='ok')continue;if(addCourse(nm,q,ray,true,{src:'routine',mag:RMAG[norm(nm)]||MAG0(),pour:k==='pdj2'?'petit-déj (2e semaine)':k==='pdj'?'petit-déj '+(nk==='A'?'Gaufres':'Brioche'):'Crunch Mix'}))n++}
+ for(const [nm,q,ray] of list){const s=findStock(nm);if(ray==='Épicerie'&&s&&s.lvl==='ok')continue;if(addCourse(nm,q,ray,true,{src:'routine',mag:(storeFor(nm)||{}).mag||RMAG[norm(nm)]||MAG0(),tip:(storeFor(nm)||{}).tip||'',pour:k==='pdj2'?'petit-déj (2e semaine)':k==='pdj'?'petit-déj '+(nk==='A'?'Gaufres':'Brioche'):'Crunch Mix'}))n++}
  if(k==='pdj2')ROUT.pdj.s2=true;else ROUT[k].buy=ROUT[k].d||'x';if(k!=='pdj2'){ROUT[k].next=nk}saveRout();log(`Courses : ${n} article(s) ajouté(s) pour ${k==='gouter'?'le Crunch Mix':'le petit-déj'}`);toast(n+' article(s) ajouté(s) aux courses');renderAll()}
 function routAlerts(){let h=noneCard();const hr=new Date().getHours(),due=[],txt=[];
  for(const k of ['pdj','gouter']){const l=left(k),r=ROUT[k];if(!l)continue;if(l<=3&&r.buy!==(r.d||'x')){due.push(k);txt.push(`${k==='pdj'?'petit-déj':'Crunch Mix'} : ${l?'plus que '+l+' portion'+(l>1?'s':''):'fini'}${k==='pdj'?', prochain lot '+RL[nextKey(k)].titre.split(' et ')[0].toLowerCase():''}`)}}
@@ -455,6 +463,7 @@ function renderPrep(){const el=$('v-prep');if(!PREP.k){el.innerHTML='<p class="e
  `<div class="row2" style="margin-top:12px"><button type="button" class="btn acc" data-pa="fin" ${n<st.et.length?'disabled':''}>Lot terminé : 14 portions au congélateur</button></div><p class="note">Refroidir vite et mettre au froid dans les 2 h. Étiqueter avec la date.</p>`}
 $('v-prep').addEventListener('change',e=>{const i=e.target.dataset.st;if(i==null)return;const k=+i;PREP.done=e.target.checked?[...new Set([...PREP.done,k])]:PREP.done.filter(x=>x!==k);S.save('prep',PREP);renderPrep()});
 $('v-prep').addEventListener('click',e=>{const a=e.target.closest('[data-pa]')?.dataset.pa;if(a==='back')location.hash='courses';else if(a==='fin'){const k=PREP.k;if(k==='pdj')ROUT.pdj.v=PREP.key;ROUT[k]={...ROUT[k],d:today(),adj:k==='gouter'?1:0,s2:false,buy:''};saveRout();log(`Lot préparé : ${RL[PREP.key].titre}`);PREP={k:null,key:null,done:[]};S.save('prep',PREP);toast('Bravo ! 14 portions prêtes. Pense à ajuster le stock.');location.hash='stock'}});
+{let ch=0;courses=courses.map(c=>{const sf=storeFor(c.n);if(sf&&(c.mag!==sf.mag)){ch++;return{...c,mag:sf.mag,tip:sf.tip}}return c});if(ch)S.save('courses',courses)}
 // ---------- ROUTING & INIT
 const VIEWS=['cuisiner','stock','courses','reglages','prep'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cuisiner';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;const t=$('t-'+x);if(t)t.setAttribute('aria-current',x===v||(v==='prep'&&x==='courses')?'page':'false')});renderAll();if(v==='prep')scrollTo(0,0)}
