@@ -313,8 +313,10 @@ function addCourse(n,qty,ray,silent,extra){const k=norm(n);const ex=courses.find
 const DAYN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 function nextDays(k){const out=[];for(let i=0;i<k;i++){const d=shift(i);let t=dayTxt(d,i===0?'aujourd’hui':'');const x=dayOf(d);if(x.act!=='repos'&&x.h&&+x.h.split(':')[0]>=17)t+=` → soir de séance : goûter renforcé vers ${hm(x.h,-4)}, dîner léger vers ${hm(x.h,-2)}, collation de récup après`;out.push(t)}return out}
 let planN=S.load('planN',5),planBusy=false,planErr='';
+function routDue(hz){const out=[];for(const k of ['pdj','gouter']){const l=left(k),r=ROUT[k];if(r.buy===(r.d||'x'))continue;if(!l||l<=hz)out.push(k)}const r=ROUT.pdj,l=left('pdj');if(r.d&&!r.s2&&l>3&&sinceD(r.d)>=6-hz)out.push('pdj2');return out}
 async function prepList(){
- if(!apiKey()){planErr='Ajoute d’abord ta clé API Claude dans Réglages.';return renderCourses()}
+ const hz=Math.ceil(planN/1.5)+1,due=routDue(hz);if(due.length){const n0=courses.length;due.forEach(k=>routBuy(k));toast(`Programmés : ${courses.length-n0} article(s) ajouté(s) (petit-déj / Crunch Mix)`)}
+ if(!apiKey()){planErr='Ajoute d’abord ta clé API Claude dans Réglages : les programmés sont ajoutés, mais le menu des repas a besoin de l’IA.';return renderCourses()}
  if(planBusy)return;planBusy=true;planErr='';renderCourses();
  const prompt=context()+`
 
@@ -329,6 +331,7 @@ RÈGLES :
 - La liste ne contient QUE ce qu'il faut acheter pour cuisiner ces repas, en quantités totales réalistes pour les portions. Ne rachète pas un produit simplement parce qu'il est épuisé : seulement s'il sert à ces repas.
 - Si un produit « à vérifier » est nécessaire, ajoute-le avec « si tu n'en as plus » dans la quantité.
 - Sel, poivre, eau et huile sont supposés présents.
+- Déjà sur la liste (ne pas les rajouter) : ${courses.filter(c=>!c.done).map(c=>c.n).join(', ')||'rien'}.
 - Pour chaque article, « pour » cite le ou les repas concernés en quelques mots.
 Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase"}],"courses":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","pour":"…"}]}`;
  try{
