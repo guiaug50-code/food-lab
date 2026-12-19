@@ -327,6 +327,7 @@ const SRULES=[
  [/edamame|poi chiche grille|feve grillee|legumineuse grillee/,'koro','Introuvable au supermarché · commande en ligne 4 à 7 jours avant'],
  [/grue de cacao|eclat de feve de cacao/,'hill bar','Rare · à réserver en ligne'],
  [/miso|gochujang|udon|kimchi|nori|panko|mirin|furikake|sauce huitre|nuoc mam|sauce poisson|pate de curry|garam masala|sauce hoisin|vinaigre de riz/,'asiatique','Plus sûr et moins cher en épicerie asiatique'],
+ [/puree de noisette|puree d amande|puree de cajou|beurre de cacahuete/,'vrac','En pot, pas en vrac · disponibilité à vérifier au magasin, sinon KORO (pot de 1 kg)'],
  [/cajou|amande|noisette|\bnoi\b|noix|pistache|cacahuete|graine|sesame|chia|\blin\b|courge|tournesol|raisin sec|abricot sec|datte|figue seche|cranberr|baie de goji|flocon|avoine|riz souffle|lentille|poi chiche|haricot sec|quinoa|boulgour|semoule|sarrasin|epice|cumin|paprika|curcuma|cannelle|garam|curry|gingembre moulu|puree de noisette|puree d amande|puree de cajou|beurre de cacahuete|noi de coco rapee|cacao en poudre|\bmiel\b/,'vrac','En vrac, au poids exact : moins cher que les petits sachets']];
 function consolidate(){const main=MAG0(),cnt={};const todo=courses.filter(c=>!c.done);todo.forEach(c=>{const m=c.mag||main;cnt[m]=(cnt[m]||0)+1});let ch=0;
  courses=courses.map(c=>{if(c.done)return c;const m=c.mag||main;if(m===main||storeFor(c.n)||cnt[m]>=5)return c;ch++;return{...c,mag:main,tip:''}});if(ch)S.save('courses',courses);return ch}
