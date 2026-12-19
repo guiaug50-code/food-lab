@@ -170,8 +170,9 @@ $('act').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!
  G.meal=null;renderAll()});
 $('actH').addEventListener('change',e=>{const t=new Date(),x=dayOf(t);setDay(t,x.st==='rattrapage'?'rattrapage':'change',x.act,e.target.value);G.meal=null;renderAll()});
 
-$('meal').addEventListener('click',e=>{const b=e.target.closest('[data-meal]');if(!b)return;G.meal=b.dataset.meal;renderGen()});
+$('meal').addEventListener('click',e=>{const b=e.target.closest('[data-meal]');if(!b)return;G.meal=b.dataset.meal;G.mealT=Date.now();renderGen()});
 // ---------- CONTEXTE POUR CLAUDE
+const MEALRULE={pdj:'C’EST UN PETIT-DÉJEUNER : uniquement des préparations de petit-déjeuner (tartines, porridge, pancakes, crêpes, œufs brouillés ou au plat, omelette, bowl skyr-granola-fruits, smoothie, pain perdu, brioche…), sucrées ou salées, prêtes en 15 minutes maximum. Jamais un plat de déjeuner ou de dîner (pas de pâtes, riz, viande en sauce, gratin, curry…).',gouter:'C’EST UN GOÛTER : une collation simple, rapide (10 minutes maximum) et facile à emporter si besoin, sucrée ou sucrée-salée. Pas un plat.',recup:'C’EST LA COLLATION DE RÉCUPÉRATION APRÈS LA SÉANCE : prête en 10 minutes, légère et digeste, avec une protéine (laitage, œuf…), un féculent et un fruit. Pas un vrai repas.',dej:'C’est un déjeuner : un plat complet.',diner:'C’est un dîner : un plat complet.'};
 const PORT={g:'Guillaume seul (1 portion)',e:'Elisa seule (1 portion)',ge:'Guillaume et Elisa (2 portions)'};
 function context(){
  const L=s=>{const d=daysTo(s.d);return `- ${s.n} (${ZN[s.zone]||s.zone}) : ${LV[s.lvl]}${s.qty?', '+s.qty:''}${s.d?`, date limite ${fmtD(s.d)}${d<0?' (DÉPASSÉE)':d<=3?' (PROCHE)':''}`:''}${s.p?', À FINIR EN PRIORITÉ':''}`};
@@ -181,7 +182,8 @@ function context(){
  const fav=R.filter(r=>r[4]&&/\/10/.test(r[4])).map(r=>`${r[0]} ${r[1]} — ${r[4]}`).join('\n');
  const carnet=R.filter(r=>r[2]==='c'||r[2]==='a').map(r=>`${r[0]} ${r[1]}`).join(' ; ');
  return `Tu es le cuisinier de Food Lab, l'assistant cuisine d'un foyer en France. Réponds en français.
-REPAS : ${meal}. POUR : ${PORT[w]}.
+REPAS DEMANDÉ : ${meal.toUpperCase()}. POUR : ${PORT[w]}.
+${MEALRULE[G.meal]||''}
 ACTIVITÉ SPORTIVE DE GUILLAUME (basketteur) — sers-t'en pour adapter les quantités et les sources d'énergie, sans en faire un long discours :
 ${act}
 RÈGLES D'ADAPTATION : jour de séance ou de match (rattrapage compris) : féculents plus généreux (complets loin de la séance, plus simples et digestes près de la séance), protéine à chaque repas, gras et fibres modérés dans les 3 h avant, hydratation. Jour de repos ou séance annulée ou sautée : féculents modérés, plus de légumes, protéines normales. Lendemain de séance ou de match : repas de récupération (protéines, féculents, fruits et légumes riches en eau). Veille de match : dîner digeste avec un peu plus de féculents.
@@ -208,7 +210,7 @@ async function generate(){
  const urg=urgent().map(s=>s.n);
  const prompt=context()+`
 
-DEMANDE : propose exactement 4 recettes différentes (styles et techniques variés), toutes conformes aux deux objectifs permanents : 2 qui revisitent ses goûts connus, 2 plus audacieuses, réalisables MAINTENANT avec le stock disponible. Au plus 1 ingrédient secondaire manquant par recette, à signaler (zéro de préférence). N'utilise pas les produits épuisés.
+DEMANDE : propose exactement 4 recettes différentes (styles et techniques variés), qui correspondent STRICTEMENT au type de repas demandé (${MEALS.find(m=>m[0]===G.meal)[1]}), toutes conformes aux deux objectifs permanents : 2 qui revisitent ses goûts connus, 2 plus audacieuses, réalisables MAINTENANT avec le stock disponible. Au plus 1 ingrédient secondaire manquant par recette, à signaler (zéro de préférence). N'utilise pas les produits épuisés.
 ${urg.length?'Utilise en priorité ces produits à consommer vite : '+urg.join(', ')+'.':''}
 ${must?'OBLIGATOIRE : chacune des 4 recettes doit utiliser « '+must+' ».':''}
 Si une recette correspond à une fiche du carnet, indique son code (ex. F43).
@@ -440,7 +442,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)renderAll()}
 syncAct();
 const UI=S.load('ui',{});if(UI.G&&UI.day===today())G={...G,props:UI.G.props||null,detail:UI.G.detail||null,busy:false};
 addEventListener('pagehide',()=>S.save('ui',{day:today(),G:{meal:G.meal,props:G.props,detail:G.detail&&G.detail.r?G.detail:null}}));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dispatchEvent(new Event('pagehide'));else renderAll()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dispatchEvent(new Event('pagehide'));else{if(!G.mealT||Date.now()-G.mealT>90*60e3){G.meal=null;G.mealT=0}renderAll()}});
 route();renderProps();if(G.detail)renderDetail();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // ---------- RÉGLAGES
