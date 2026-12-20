@@ -5,73 +5,76 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Food Lab</title>
 <meta name="claude:search" content="Application de cuisine installable du foyer : un grand bouton Générer des recettes propose quatre plats faisables avec le stock, adaptés à l'activité sportive du jour, puis affiche la recette complète. Alerte sur les dates de consommation proches et sur les courses à prévoir, avec une liste préparée par rayon. Stock des frigos, congélateur et placards modifiable d'un geste, en violet aubergine et jaune mangue.">
-<meta name="theme-color" content="#3d1f3c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Food Lab">
+<meta name="theme-color" content="#101216"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Food Lab">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#16121a);--ink:light-dark(#1c1a1f,#f3eff5);--soft:light-dark(#6b6470,#b5adbb);--band:light-dark(#3d1f3c,#2a1529);--acc:#ffb000;--line:light-dark(#e6e1e8,#33293a);--card:light-dark(#f7f4f8,#211a26);--no:#d6453d;--lo:#d98200;--ok:#2e8b57;--unk:#8a8290}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Style commun des 3 applis (validé par JJ le 20/12/2026) : toujours sombre, Food Lab en vert. */
+:root{color-scheme:dark;--bg:#101216;--ink:#F2EFE9;--soft:#A3A6AD;--band:#5BD08A;--on:#0C1F14;--acc:#5BD08A;--warn:#FFB86B;--sport:#FF8A3D;--sleep:#A99BFF;--line:#2C3038;--card:#1A1D23;--no:#F07167;--lo:#FFB86B;--ok:#5BD08A;--unk:#8a8290}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
-header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left))}
+header{background:var(--bg);color:var(--ink);padding:calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left))}
+.app{margin:0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
 .w{max-width:760px;margin:0 auto}
 h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 12px}
-.tabs{display:flex;gap:4px}
-.tabs a{flex:1;text-align:center;padding:12px 6px;color:#fff;text-decoration:none;font-weight:500;border-radius:12px 12px 0 0;opacity:.8}
-.tabs a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
-.tabs b{display:inline-block;min-width:22px;padding:0 6px;margin-left:4px;border-radius:11px;background:var(--acc);color:#1c1a1f;font-size:13px}
-main{padding:16px calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
-.tabs a{padding:12px 2px;font-size:15px}
-.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--bg);border-top:1px solid var(--line);padding:4px calc(8px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(8px + env(safe-area-inset-left))}
+.tabs a{flex:1;text-align:center;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--soft);text-decoration:none;font-weight:700;font-size:13px}
+.tabs a::before{content:'';width:28px;height:3px;border-radius:2px;margin-bottom:6px;background:transparent}
+.tabs a[aria-current=page]{color:var(--acc)}.tabs a[aria-current=page]::before{background:var(--acc)}
+.tabs b{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:var(--warn);color:#1c1a1f;font-size:12px}
+main{padding:16px calc(20px + env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
+
+.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:14px}
+.stat{display:flex;gap:8px;margin-bottom:14px}.stat div{flex:1;background:var(--card);border-radius:14px;padding:10px 12px}.stat span{display:block;font-size:12px;color:var(--soft)}.stat b{display:block;font-size:14px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat i{font-style:normal}
 .card h2{margin-top:0}
 .card ol{padding-left:20px;margin:6px 0}
 .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 textarea{min-height:120px;font-size:13px}
-.banner{background:var(--card);border-left:4px solid var(--acc);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:15px}
+.banner{background:var(--card);border-left:0;padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:15px}
 input,select,textarea{font:16px -apple-system,system-ui,sans-serif;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
 button{font:500 15px -apple-system,system-ui,sans-serif;cursor:pointer}
-.btn{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--band);color:#fff;flex:none}
-.btn.acc{background:var(--acc);color:#1c1a1f}
-.btn.gh{background:var(--card);color:var(--ink)}
+.btn{min-height:48px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);flex:none}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+.btn.gh{background:transparent;border-color:transparent;color:var(--soft)}
 .btn:disabled{opacity:.5;cursor:default}
 .chipset{display:flex;gap:6px;flex-wrap:wrap}
 .chip{min-height:40px;padding:0 14px;border:1.5px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);font-size:14px}
-.chip[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
 h2{font-size:21px;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .alert{border-radius:12px;padding:12px 14px;margin-bottom:10px;border:1.5px solid}
 .alert.dlc{border-color:var(--no);background:color-mix(in srgb,var(--no) 8%,transparent)}
-.alert.shop{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.alert.shop{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
 .alert.info{border-color:var(--line);background:var(--card)}
 .alert b{display:block;margin-bottom:2px}
 .alert ul{margin:4px 0 8px;padding-left:20px}
 .alert .btn{margin-top:4px}
-.gen{background:var(--card);border-radius:16px;padding:16px;margin:8px 0 16px}
+.gen{background:var(--card);border-radius:20px;padding:18px;margin:8px 0 16px}
 .gen label.t{display:block;font-weight:500;margin:12px 0 6px}
 .gen label.t:first-child{margin-top:0}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-#go{width:100%;min-height:60px;font-size:19px;font-weight:700;margin-top:16px;border-radius:14px}
-.prop{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;width:100%;text-align:left;background:var(--bg);color:var(--ink);display:block}
-.prop:hover{border-color:var(--band)}
+#go{width:100%;min-height:56px;font-size:17px;font-weight:600;margin-top:16px;border-radius:16px}
+.prop{border:0;border-radius:20px;padding:18px;margin-bottom:10px;width:100%;text-align:left;background:var(--card);color:var(--ink);display:block}
+.prop:hover{outline:2px solid var(--acc)}
 .prop h3{margin:0 0 2px;font-size:18px;line-height:1.25}
 .prop .meta{font-size:13px;color:var(--soft)}
 .prop p{margin:6px 0 0;font-size:15px}
 .prop .miss{font-size:13px;color:var(--no);margin-top:4px}
-.recipe{border:1.5px solid var(--band);border-radius:14px;padding:16px;margin-top:8px}
+.recipe{background:var(--card);border-radius:20px;padding:18px;margin-top:8px}
 .recipe h3{margin:0 0 4px;font-size:22px;line-height:1.2}
 .recipe h4{margin:16px 0 6px;font-size:16px}
 .recipe ul,.recipe ol{margin:0;padding-left:22px}
 .recipe li{margin-bottom:4px}
-.recipe .tip{background:color-mix(in srgb,var(--acc) 18%,transparent);padding:10px 12px;border-radius:10px;margin-top:12px;font-size:15px}
+.recipe .tip{background:color-mix(in srgb,var(--acc) 14%,transparent);padding:10px 12px;border-radius:10px;margin-top:12px;font-size:15px}
 .recipe .no{color:var(--no)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .wait{color:var(--soft);padding:14px 0}
-.row{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--bg)}
+.row{border:0;border-radius:14px;margin-bottom:8px;background:var(--card)}
 .rh{display:flex;align-items:center;gap:8px;padding:8px 10px}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
 .l-none{background:var(--no)}.l-low{background:var(--lo)}.l-ok{background:var(--ok)}.l-unk{background:var(--unk)}
 .nm{flex:1;font-weight:500}
 .nm small{display:block;font-weight:400;color:var(--soft);font-size:13px}
 .nm small.late{color:var(--no);font-weight:500}
-.lv{min-height:40px;padding:0 10px;border:0;border-radius:20px;color:#fff;font-size:13px;flex:none}
+.lv{min-height:40px;padding:0 10px;border:0;border-radius:20px;color:#101216;font-size:13px;flex:none}
 .lv.l-none{background:var(--no)}.lv.l-low{background:var(--lo)}.lv.l-ok{background:var(--ok)}.lv.l-unk{background:var(--unk)}
 .ic{min-width:44px;min-height:44px;border:0;background:none;color:var(--soft);font-size:18px;border-radius:10px;flex:none}
 .ic[aria-pressed=true]{color:var(--acc)}
@@ -80,7 +83,7 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .ed .full{grid-column:1/-1}
 .lvls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .lvls button{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:13px;padding:2px}
-.lvls button[aria-pressed=true]{color:#fff;border-color:transparent}
+.lvls button[aria-pressed=true]{color:#101216;border-color:transparent}
 .lvls button[aria-pressed=true].l-none{background:var(--no)}.lvls button[aria-pressed=true].l-low{background:var(--lo)}.lvls button[aria-pressed=true].l-ok{background:var(--ok)}.lvls button[aria-pressed=true].l-unk{background:var(--unk)}
 .lvls button.keep[aria-pressed=true]{background:var(--soft)}
 .ded{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
@@ -98,12 +101,12 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .log li{padding:4px 0;border-bottom:1px solid var(--line)}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--soft)}
 .note{font-size:13px;color:var(--soft);margin-top:10px}
-h1{font-size:24px;line-height:1.1;margin:0 0 10px}
+h1{font-family:-apple-system,system-ui,sans-serif;font-size:30px;line-height:1.1;margin:2px 0 4px}
 details#opts{border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:12px}
 details#opts summary{list-style:none;justify-content:space-between;gap:10px;color:var(--ink);font-weight:500}
 details#opts summary::-webkit-details-marker{display:none}
-details#opts .mod{color:var(--band);font-size:14px;text-decoration:underline;flex:none}
-@media(prefers-color-scheme:dark){details#opts .mod{color:var(--acc)}}
+details#opts .mod{color:var(--acc);font-size:14px;text-decoration:underline;flex:none}
+
 details#opts[open] summary{margin-bottom:4px}
 #must{margin-top:4px}
 h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);margin:14px 0 6px}
@@ -112,7 +115,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 #plan .ci .btn{min-height:36px;padding:0 12px}
 .wp{display:grid;grid-template-columns:90px minmax(0,1fr) 110px;gap:8px;align-items:center;margin-bottom:6px}
 .wp input[hidden]{display:none}
-.scan{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;font-weight:700;font-size:17px;border-radius:14px;cursor:pointer}
+.scan{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;font-weight:600;font-size:17px;border-radius:16px;cursor:pointer}
 .paste{margin:4px 0 12px}
 .prog{background:color-mix(in srgb,var(--acc) 16%,transparent);border-radius:12px;padding:10px 12px;margin-top:12px}
 .rt{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;display:grid;gap:8px}
@@ -122,8 +125,8 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 .rd summary{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:8px 0;color:var(--ink)}
 .rd summary span{font-size:13px;color:var(--soft)}
 .rd[open]{padding-bottom:12px}
-.ci small.tip{color:var(--band);font-weight:500}
-@media(prefers-color-scheme:dark){.ci small.tip{color:var(--acc)}}
+.ci small.tip{color:var(--acc);font-weight:500}
+
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.on{opacity:1}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -132,12 +135,14 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 </head>
 <body>
 <header><div class="w">
-<h1>Food Lab</h1>
-<nav class="tabs"><a href="#cuisiner" id="t-cuisiner">Cuisiner</a><a href="#stock" id="t-stock">Stock</a><a href="#courses" id="t-courses">Courses</a><a href="#reglages" id="t-reglages" aria-label="Réglages">⚙︎</a></nav>
+<p class="app">Food Lab</p>
+<h1 id="ttl">Cuisiner</h1>
+<nav class="tabs" aria-label="Onglets"><a href="#cuisiner" id="t-cuisiner">Cuisiner</a><a href="#stock" id="t-stock">Stock</a><a href="#courses" id="t-courses">Courses</a><a href="#reglages" id="t-reglages">Réglages</a></nav>
 </div></header>
 <main><div class="w">
 
 <section id="v-cuisiner" hidden>
+ <div class="stat" id="stat"></div>
  <div class="gen">
   <details id="opts"><summary><span id="ctx"></span><span class="mod">Modifier</span></summary>
    <label class="t">Séance du jour</label><div class="chipset" id="act"></div>
@@ -202,7 +207,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v1.8 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v1.9 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>

@@ -6,4 +6,5 @@ Application web installable (PWA) : génère 4 recettes à partir du stock de la
 - IA : appels directs à l'API Claude avec la clé de l'utilisateur, saisie dans Réglages et gardée sur l'appareil.
 - Installation iPhone : Safari → Partager → Sur l'écran d'accueil.
 - `vendor/anthropic.js` : bundle de `@anthropic-ai/sdk` 1.17.0 (esbuild).
+- Style commun des 3 applis (v1.9, validé le 20/12/2026) : toujours sombre, Food Lab en vert, onglets en bas, en haut de Cuisiner la séance du jour (AP) et la nuit (Sleep Lab).
 - Lien avec Sport et Sommeil (v1.8) : à chaque ouverture, lecture d'un gist GitHub secret partagé avec Athlete Performance (`sport.json`) et Sleep Lab (`sleep.json`). Clé GitHub limitée aux gists, saisie dans Réglages et gardée sur l'appareil. Une saisie manuelle n'est jamais remplacée. Code : `mailbox.js` (identique dans les trois applis) et `foodbus.js`. Tests : `node ci/test-bus.js`.
