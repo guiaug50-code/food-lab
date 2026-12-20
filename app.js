@@ -91,6 +91,7 @@ const R=[
 const ALIAS={'steak hache surgele':['boeuf hache','steak hache'],'flocon d avoine':['avoine'],'poudre d amande':['amande'],'levure seche':['levure boulangere'],'sauce et couli de tomate':['tomate','sauce tomate','coulis de tomate'],'cacao':['grue de cacao'],'pate a lasagne':['lasagne'],'legume surgele haricot':['haricot vert','haricot']};
 const ESS=['oeuf','lait','beurre','riz','pate','oignon','pomme de terre','farine','ail','echalote','creme','carotte','sauce soja','miel','moutarde'];
 const norm=s=>String(s).toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'`-]/g,' ').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.length>3?w.replace(/[sx]$/,''):w).join(' ');
+const TITLES={cuisiner:'Cuisiner',stock:'Mon stock',courses:'Courses',prep:'Préparation',reglages:'Réglages'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const S={load(k,d){try{const v=JSON.parse(localStorage.getItem('fl-'+k));return v??d}catch(e){return d}},save(k,v){try{localStorage.setItem('fl-'+k,JSON.stringify(v))}catch(e){toast('Mémoire du téléphone pleine')}}};
@@ -152,7 +153,7 @@ function askYesterday(){const y=shift(-1),k=dkey(y),pl=planning[y.getDay()];if(!
 const WHO={g:'Guillaume seul',ge:'Guillaume et Elisa',e:'Elisa seule'};
 function who(){const w=S.load('who','g');return WHO[w]?w:'g'}
 function renderGen(){
- syncAct();if(!G.meal||(G.meal==='recup'&&G.act==='repos'))G.meal=defMeal();
+ renderStat();syncAct();if(!G.meal||(G.meal==='recup'&&G.act==='repos'))G.meal=defMeal();
  const ml=MEALS.filter(m=>m[0]!=='recup'||G.act!=='repos');
  $('ctx').textContent=[ml.find(m=>m[0]===G.meal)[1],WHO[who()]].join(' · ');
  const pl=planning[new Date().getDay()],hasPl=pl&&pl.act!=='repos';
@@ -485,7 +486,7 @@ $('v-prep').addEventListener('click',e=>{const a=e.target.closest('[data-pa]')?.
 {let ch=0;courses=courses.map(c=>{const sf=storeFor(c.n);if(sf&&(c.mag!==sf.mag||c.tip!==sf.tip)){ch++;return{...c,mag:sf.mag,tip:sf.tip}}return c});if(ch)S.save('courses',courses);consolidate()}
 // ---------- ROUTING & INIT
 const VIEWS=['cuisiner','stock','courses','reglages','prep'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cuisiner';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;const t=$('t-'+x);if(t)t.setAttribute('aria-current',x===v||(v==='prep'&&x==='courses')?'page':'false')});renderAll();if(v==='prep')scrollTo(0,0)}
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cuisiner';$('ttl').textContent=TITLES[v]||'Food Lab';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;const t=$('t-'+x);if(t)t.setAttribute('aria-current',x===v||(v==='prep'&&x==='courses')?'page':'false')});renderAll();if(v==='prep')scrollTo(0,0)}
 addEventListener('hashchange',route);
 let pending=false;
 function renderAll(){if(location.hash==='#prep')renderPrep();const a=document.activeElement;if(a&&a.closest&&a.closest('.ed')&&/INPUT|SELECT/.test(a.tagName)){pending=true;return}pending=false;renderRout();renderAlerts();renderGen();renderStock();renderCourses();renderSettings()}
@@ -507,6 +508,11 @@ function renderSettings(){renderPlanning();renderBus();if(document.activeElement
 $('keySave').addEventListener('click',()=>{const v=$('keyIn').value.trim();if(!/^sk-ant-/.test(v))return toast('Une clé Claude commence par sk-ant-');try{localStorage.setItem('fl-key',v)}catch(e){}$('keyIn').value='';toast('Clé enregistrée');renderSettings()});
 // ---------- BOÎTE AUX LETTRES (Sport + Sommeil, 19/12/2026) : lecture automatique, rien à saisir
 function ghKey(){try{return localStorage.getItem('fl-gh')||''}catch(e){return''}}
+// Style commun : en haut de Cuisiner, ce que disent AP (séance) et Sleep Lab (nuit), en une ligne.
+function renderStat(){const el=$('stat');if(!el)return;const t=dayOf(new Date()),n=nightToday();
+ const sp=t.act==='repos'?'Repos':(ACTS.find(a=>a[0]===t.act)||[,'Séance'])[1].replace('Entraînement ','')+(t.h?' · '+t.h.replace(':',' h '):'');
+ const ni=n?(n.duration!=null?Math.floor(n.duration/60)+' h '+String(n.duration%60).padStart(2,'0'):'notée')+(n.bad?' · difficile':' · bonne'):'pas encore reçue';
+ el.innerHTML=`<div><span><i style="color:var(--sport)">●</i> Sport</span><b>${esc(sp)}</b></div><div><span><i style="color:var(--sleep)">●</i> Nuit</span><b>${esc(ni)}</b></div>`}
 function nightToday(){const n=S.load('nuit',null);return n&&n.date===today()?n:null}
 function busNote(){const n=nightToday(),t=days[today()],a=[];if(n&&n.bad)a.push('Nuit difficile (Sleep Lab) : repas adaptés pour tenir la journée.');if(t&&t.src==='ap')a.push('Séance du jour reçue d’Athlete Performance.');return a.join(' ')}
 async function busSync(force){const k=ghKey();if(!k||!window.Mailbox)return;if(busSync.run)return;const last=S.load('busst',{});if(!force&&last.t&&Date.now()-Date.parse(last.t)<120e3)return;busSync.run=true;
