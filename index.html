@@ -43,6 +43,12 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .alert{border-radius:12px;padding:12px 14px;margin-bottom:10px;border:1.5px solid}
 .alert.dlc{border-color:var(--no);background:color-mix(in srgb,var(--no) 8%,transparent)}
 .alert.shop{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.alert.ready{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.fin{display:flex;align-items:center;justify-content:space-between;gap:8px}.fin .btn{min-height:44px;margin:0}
+#bcVid{width:100%;max-height:46vh;object-fit:cover;border-radius:14px;background:#000;margin-bottom:8px}
+.bcl{display:inline-flex;align-items:center;cursor:pointer}.bcs{display:flex;align-items:center;gap:8px}.bcs input{width:24px;height:24px;min-height:0}
+.nm small.no{color:var(--no)}
+.nm small.tip{color:var(--acc)}
 .alert.info{border-color:var(--line);background:var(--card)}
 .alert b{display:block;margin-bottom:2px}
 .alert ul{margin:4px 0 8px;padding-left:20px}
@@ -156,11 +162,14 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <p class="note" id="actNote"></p>
  </div>
  <div id="alerts"></div>
+ <div id="carnet"></div>
  <div id="props"></div>
  <div id="detail"></div>
 </section>
 <section id="v-stock" hidden>
  <label class="btn acc scan" for="tkFile">Scanner un ticket de caisse</label><input id="tkFile" type="file" accept="image/*,application/pdf" multiple hidden>
+ <button type="button" class="btn scan" id="bcGo" style="margin-top:8px">Scanner un code-barres</button><input id="bcFile" type="file" accept="image/*" capture="environment" hidden>
+ <div id="bc" style="margin-top:12px"></div>
  <details class="paste"><summary>Ou coller le mail d’une commande drive</summary><textarea id="tkTxt" placeholder="Colle ici le contenu du mail de confirmation"></textarea><div class="row2"><button type="button" class="btn" id="tkPaste">Lire la commande</button></div></details>
  <div id="tk"></div>
  <div class="bar"><input id="sq" type="search" placeholder="Chercher un produit…" aria-label="Chercher un produit"></div>
@@ -186,6 +195,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 <section id="v-prep" hidden></section>
 <section id="v-reglages" hidden>
  <div class="card"><h2>Mon planning sportif</h2><p class="note" style="margin-top:0">L’appli s’en sert toute seule pour adapter les quantités et l’organisation des repas. Une séance annulée, sautée ou rattrapée se signale d’un geste dans Cuisiner → Modifier.</p><div id="wplan"></div></div>
+ <div class="card"><h2>Dates limites</h2><label class="note" for="dlcSel">Me prévenir dans l’appli</label><select id="dlcSel" style="margin-top:4px"><option value="2">2 jours avant</option><option value="3">3 jours avant</option><option value="5">5 jours avant</option><option value="7">7 jours avant</option></select><p class="note">Le congélateur n’est pas compté. L’alerte s’affiche quand tu ouvres Food Lab.</p></div>
  <div class="card"><h2>Mes magasins</h2><p class="note" style="margin-top:0">Un magasin par ligne : « nom — ce qu’on y trouve ». Le premier est ton magasin principal. L’IA s’en sert pour te dire où acheter les articles rares ou moins chers.</p><textarea id="magTxt" style="min-height:190px"></textarea><div class="row2"><button type="button" class="btn" id="magSave">Enregistrer</button><button type="button" class="btn gh" id="magReset">Liste par défaut</button></div></div>
  <div class="card"><h2>Lien avec Sport et Sommeil</h2>
   <p class="note" style="margin-top:0">Food Lab lit tout seul tes séances (Athlete Performance) et ta nuit (Sleep Lab) à chaque ouverture : séance faite, sautée ou annulée, mauvaise nuit. Ce que tu changes à la main ici reste prioritaire.</p>
@@ -207,12 +217,13 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v1.9 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v2.0 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>
 <script src="mailbox.js"></script>
 <script src="foodbus.js"></script>
+<script src="stocklib.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
