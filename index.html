@@ -196,6 +196,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 <section id="v-reglages" hidden>
  <div class="card"><h2>Mon planning sportif</h2><p class="note" style="margin-top:0">L’appli s’en sert toute seule pour adapter les quantités et l’organisation des repas. Une séance annulée, sautée ou rattrapée se signale d’un geste dans Cuisiner → Modifier.</p><div id="wplan"></div></div>
  <div class="card"><h2>Dates limites</h2><label class="note" for="dlcSel">Me prévenir dans l’appli</label><select id="dlcSel" style="margin-top:4px"><option value="2">2 jours avant</option><option value="3">3 jours avant</option><option value="5">5 jours avant</option><option value="7">7 jours avant</option></select><p class="note">Le congélateur n’est pas compté. L’alerte s’affiche quand tu ouvres Food Lab.</p></div>
+ <div class="card"><h2>Prénoms et goûts</h2><p class="note" style="margin-top:0">Gardés seulement sur ce téléphone. L’IA les reçoit quand tu lui demandes des recettes.</p><div class="row2"><input id="pfA" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="30"><input id="pfB" placeholder="2e personne" aria-label="Prénom de la 2e personne" maxlength="30"></div><input id="pfS" placeholder="Ton sport" aria-label="Ton sport" maxlength="60" style="margin-top:8px"><textarea id="pfG" placeholder="Ce que chacun aime ou évite, allergies…" aria-label="Goûts et allergies" maxlength="2000" style="min-height:110px;margin-top:8px"></textarea><p class="note" id="pfN"></p><div class="row2"><button type="button" class="btn" id="pfSave">Enregistrer</button></div></div>
  <div class="card"><h2>Mes magasins</h2><p class="note" style="margin-top:0">Un magasin par ligne : « nom — ce qu’on y trouve ». Le premier est ton magasin principal. L’IA s’en sert pour te dire où acheter les articles rares ou moins chers.</p><textarea id="magTxt" style="min-height:190px"></textarea><div class="row2"><button type="button" class="btn" id="magSave">Enregistrer</button><button type="button" class="btn gh" id="magReset">Liste par défaut</button></div></div>
  <div class="card"><h2>Lien avec Sport et Sommeil</h2>
   <p class="note" style="margin-top:0">Food Lab lit tout seul tes séances (Athlete Performance) et ta nuit (Sleep Lab) à chaque ouverture : séance faite, sautée ou annulée, mauvaise nuit. Ce que tu changes à la main ici reste prioritaire.</p>
@@ -214,10 +215,10 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
  <div class="card"><h2>Sauvegarde et import</h2>
   <p class="note" style="margin-top:0">Tes données vivent sur ce téléphone. Exporte-les de temps en temps et colle le code à Claude pour qu’il les range dans ton Drive.</p>
   <div class="row2"><button type="button" class="btn" id="expBtn">Exporter mes données</button></div>
-  <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code de stock</label>
+  <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code (stock ou infos personnelles)</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
-  <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer (remplace le stock)</button></div></div>
- <p class="note">Food Lab v2.0 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+  <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer</button></div></div>
+ <p class="note">Food Lab v2.1 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>

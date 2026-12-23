@@ -26,23 +26,23 @@ const ZN=Object.fromEntries(ZONES);
 const LV={ok:'Assez',low:'Un peu',none:'Épuisé',unk:'À vérifier'};
 const RAY={frigo:'Frais',congel:'Surgelés',fl:'Fruits et légumes',plac:'Épicerie'};
 const R=[
-['F01','Boulettes tomate-parmesan et légumes poêlés','c','bœuf haché, œuf, parmesan, tomate concentrée, courgette, aubergine','Guillaume 8/10 · Elisa 8 à 9/10. Garder les boulettes, changer seulement les légumes.'],
+['F01','Boulettes tomate-parmesan et légumes poêlés','c','bœuf haché, œuf, parmesan, tomate concentrée, courgette, aubergine'],
 ['F02','Cajou caramélisées à la fleur de sel','c','noix de cajou, cassonade, fleur de sel'],
 ['F03','Cinnamon rolls au beurre et à la cannelle','c','farine, lait, œuf, levure boulangère, beurre, cannelle, fromage frais'],
 ['F04','Clafoutis à la poêle aux abricots et à la nectarine','c','abricot, nectarine, œuf, farine, yaourt grec, noix de cajou'],
-['F05','Colin croustillant, pâtes paprika-gingembre et carottes au miel','c','colin, pâtes, carotte, crème, gingembre, miel, poivron','Carottes au miel 9/10 pour les deux. Colin 6 et 8/10 : reprendre la garniture avec un autre plat.'],
+['F05','Colin croustillant, pâtes paprika-gingembre et carottes au miel','c','colin, pâtes, carotte, crème, gingembre, miel, poivron'],
 ['F06','Cookies chocolat au lait, noix et cœur caramel','c','farine, beurre, œuf, chocolat au lait, noix, crème, cassonade'],
 ['F07','Crumble pomme-amande au caramel beurre salé','c','pomme, amande, beurre, sucre, crème'],
 ['F08','Granola à la poêle','c','avoine, noix de cajou, amande, miel, graines'],
 ['F09','Hachis de bœuf à la patate douce','c','bœuf haché, patate douce, oignon, moutarde, lait ou crème'],
-['F10','Nouilles de riz sautées aux crevettes','c','nouilles de riz, crevettes, brocoli, gingembre, marinade asiatique','Guillaume 9/10 · Elisa 10/10. Vérifier la quantité de crevettes et la marinade.'],
+['F10','Nouilles de riz sautées aux crevettes','c','nouilles de riz, crevettes, brocoli, gingembre, marinade asiatique'],
 ['F11','Pancakes amande et nectarines caramélisées','c','œuf, farine, amande, yaourt grec, nectarine'],
 ['F12','Pâtes au saumon, citron et parmesan','c','pâtes, saumon, citron, parmesan, crème'],
-['F13','Pâtes courgettes, lardons et burrata','c','pâtes, courgette, lardons, burrata, crème','Guillaume 5 à 6/10 · Elisa 8/10. Vérifier les envies de chacun avant de le refaire.'],
-['F14','Poulet coco-cacahuète et ananas rôti','c','poulet, ananas, lait de coco, beurre de cacahuète, riz','Guillaume 9 à 10/10 · Elisa 9,5/10. Premier choix à deux pour du sucré-salé.'],
+['F13','Pâtes courgettes, lardons et burrata','c','pâtes, courgette, lardons, burrata, crème'],
+['F14','Poulet coco-cacahuète et ananas rôti','c','poulet, ananas, lait de coco, beurre de cacahuète, riz'],
 ['F15','Poulet fermier rôti miel-moutarde, pommes fondantes et chips','c','poulet entier, pomme de terre, miel, moutarde'],
 ['F16','Poulet miel-soja, légumes, cajou et parmesan','c','poulet, sauce soja, miel, pomme de terre, noix de cajou, parmesan'],
-['F17','Quesadilla poulet-ananas-cheddar','c','poulet, ananas, tortilla, cheddar, poivron, oignon','Guillaume 10/10 pour le plat, 5/10 pour la sauce. Garder le montage, tester la sauce F17-S1 à part.'],
+['F17','Quesadilla poulet-ananas-cheddar','c','poulet, ananas, tortilla, cheddar, poivron, oignon'],
 ['F18','Steaks de porc, pommes de terre et carottes poêlées','c','steak de porc, pomme de terre, carotte, oignon'],
 ['F19','Tajine express de chipolatas aux abricots','c','chipolata, pomme de terre, carotte, abricot sec, raisin sec'],
 ['F20','Udon aux crevettes laquées, caramel de soja','c','udon, crevettes, carotte, marinade asiatique, sauce huître, cassonade'],
@@ -83,11 +83,11 @@ const R=[
 ['F55','Foie gras aux figues et au porto','p','foie gras, figue, porto, armagnac'],
 ['F56','Gravlax de cabillaud rose, gel citron vert et pomme','p','cabillaud, betterave, citron vert, pomme'],
 ['F57','Poulet laqué soja-miel, maïs et semoule','p','poulet, sauce soja, miel, maïs, semoule'],
-['G-PDJ-A','Gaufres chocolat-noisette et smoothie tropical','g','farine, avoine, chocolat noir, noisette, mangue, ananas, kiwi, skyr','Petit-déjeuner de Guillaume, quinzaine A.'],
-['G-PDJ-B','Brioche perdue vanille-amande et smoothie myrtille','g','brioche, œuf, lait, amande, myrtille, banane, kéfir, skyr','Petit-déjeuner de Guillaume, quinzaine B.'],
-['G-COL-A','Crunch Mix et chips de pomme','g','riz soufflé, edamame, pois chiches, noix de cajou, pomme, grué de cacao','Goûter de Guillaume, lot de 14.'],
-['E-PDJ-A','French Sunrise et Golden Sunset','e','brioche, jambon, comté, mangue, pêche, fruit de la passion, skyr','Petit-déjeuner d’Elisa. Pas de citron, banane, chocolat ni fruits chauds le matin.'],
-['E-PDJ-B','Maple Sunrise et Peach Melba','e','brioche, œuf, bacon, cheddar, sirop d’érable, pêche, framboise','Petit-déjeuner d’Elisa. Aucun essai confirmé.']
+['G-PDJ-A','Gaufres chocolat-noisette et smoothie tropical','g','farine, avoine, chocolat noir, noisette, mangue, ananas, kiwi, skyr','Petit-déjeuner programmé, quinzaine A.'],
+['G-PDJ-B','Brioche perdue vanille-amande et smoothie myrtille','g','brioche, œuf, lait, amande, myrtille, banane, kéfir, skyr','Petit-déjeuner programmé, quinzaine B.'],
+['G-COL-A','Crunch Mix et chips de pomme','g','riz soufflé, edamame, pois chiches, noix de cajou, pomme, grué de cacao','Goûter programmé, lot de 14.'],
+['E-PDJ-A','French Sunrise et Golden Sunset','e','brioche, jambon, comté, mangue, pêche, fruit de la passion, skyr','Petit-déjeuner de la 2e personne.'],
+['E-PDJ-B','Maple Sunrise et Peach Melba','e','brioche, œuf, bacon, cheddar, sirop d’érable, pêche, framboise','Petit-déjeuner de la 2e personne. Aucun essai confirmé.']
 ];
 const ALIAS={'steak hache surgele':['boeuf hache','steak hache'],'flocon d avoine':['avoine'],'poudre d amande':['amande'],'levure seche':['levure boulangere'],'sauce et couli de tomate':['tomate','sauce tomate','coulis de tomate'],'cacao':['grue de cacao'],'pate a lasagne':['lasagne'],'legume surgele haricot':['haricot vert','haricot']};
 const ESS=['oeuf','lait','beurre','riz','pate','oignon','pomme de terre','farine','ail','echalote','creme','carotte','sauce soja','miel','moutarde'];
@@ -136,7 +136,7 @@ $('alerts').addEventListener('click',e=>{const pk=e.target.closest('[data-pick]'
 const ACTS=[['repos','Repos'],['basket','Entraînement basket'],['perso','Séance perso'],['match','Match']];
 const MEALS=[['pdj','Petit-déj'],['dej','Déjeuner'],['gouter','Goûter'],['diner','Dîner'],['recup','Après la séance']];
 // ---------- SÉANCES : planning hebdo + exceptions du jour (annulée, sautée, rattrapage)
-const DEFPLAN={2:{act:'basket',h:'20:30'},5:{act:'basket',h:'20:30'}};
+const DEFPLAN={};
 let planning=S.load('planning',DEFPLAN);
 const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const shift=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
@@ -154,12 +154,14 @@ function evening(){syncAct();if(G.act==='repos'||!G.h)return null;const s=+G.h.s
 function defMeal(){syncAct();const n=new Date(),h=n.getHours()+n.getMinutes()/60;if(G.act!=='repos'&&G.h){const s=G.h.split(':').map(Number),sh=s[0]+s[1]/60;if(h>=sh-0.5&&h<sh+4)return'recup'}return h<10.5?'pdj':h<14.5?'dej':h<17.5?'gouter':'diner'}
 function orgaTxt(){const e=evening();if(!e)return'';return`Ce soir ${ACTS.find(a=>a[0]===G.act)[1].toLowerCase()} à ${G.h}${G.st==='rattrapage'?' (rattrapage)':''} : Crunch Mix vers ${e.gouter}, dîner léger vers ${e.diner}, collation de récup vers ${e.recup}.`}
 function askYesterday(){const y=shift(-1),k=dkey(y),pl=planning[y.getDay()];if(!pl||pl.act==='repos'||(days[k]&&days[k].st))return'';return `<div class="alert info"><b>Hier, ${ACTS.find(a=>a[0]===pl.act)[1].toLowerCase()} à ${esc(pl.h)} : ça s’est passé comment ?</b><div class="chipset" style="margin-top:6px"><button type="button" class="chip" data-y="fait">Fait</button><button type="button" class="chip" data-y="annule">Annulé</button><button type="button" class="chip" data-y="saute">Je l’ai sauté</button></div></div>`}
-const WHO={g:'Guillaume seul',ge:'Guillaume et Elisa',e:'Elisa seule'};
-function who(){const w=S.load('who','g');return WHO[w]?w:'g'}
+// Infos personnelles (prénoms, goûts, avis, magasins) : jamais dans ce code public, seulement sur le téléphone.
+const PF=()=>{const p=S.load('profil',{})||{},t=(v,d,n)=>String(v||d).slice(0,n);return{a:t(p.a,'Moi',30),b:t(p.b,'2e personne',30),sport:t(p.sport,'',60),gouts:t(p.gouts,'',2000),avis:p.avis&&typeof p.avis==='object'&&!Array.isArray(p.avis)?p.avis:{}}};
+const WHO=()=>{const p=PF();return{g:p.a+' (1 pers.)',ge:p.a+' et '+p.b,e:p.b+' (1 pers.)'}};
+function who(){const w=S.load('who','g');return ['g','ge','e'].includes(w)?w:'g'}
 function renderGen(){
  renderStat();syncAct();if(!G.meal||(G.meal==='recup'&&G.act==='repos'))G.meal=defMeal();
  const ml=MEALS.filter(m=>m[0]!=='recup'||G.act!=='repos');
- $('ctx').textContent=[ml.find(m=>m[0]===G.meal)[1],WHO[who()]].join(' · ');
+ $('ctx').textContent=[ml.find(m=>m[0]===G.meal)[1],WHO()[who()]].join(' · ');
  const pl=planning[new Date().getDay()],hasPl=pl&&pl.act!=='repos';
  const opts=hasPl?[['prevu','Séance prévue'],['annule','Annulée'],['saute','Sautée']]:[['','Pas de séance'],['rattrapage','Séance de rattrapage']];
  const cur=G.st==='fait'||G.st==='change'?'prevu':G.st;
@@ -167,7 +169,7 @@ function renderGen(){
  $('actTime').hidden=G.act==='repos';$('actH').value=G.h||'';
  {const t=[busNote(),orgaTxt()].filter(Boolean).join(' ');$('actNote').textContent=t;$('actNote').hidden=!t}
  $('meal').innerHTML=ml.map(([k,t])=>`<button type="button" class="chip" data-meal="${k}" aria-pressed="${G.meal===k}">${t}</button>`).join('');
- $('who').innerHTML=Object.entries(WHO).map(([k,t])=>`<button type="button" class="chip" data-who="${k}" aria-pressed="${who()===k}">${t}</button>`).join('');
+ $('who').innerHTML=Object.entries(WHO()).map(([k,t])=>`<button type="button" class="chip" data-who="${k}" aria-pressed="${who()===k}">${esc(t)}</button>`).join('');
  renderProg();$('stocklist').innerHTML=stock.filter(s=>s.lvl!=='none'&&!reserved(s)).map(s=>`<option value="${esc(s.n)}">`).join('');
  $('go').disabled=!!G.busy;$('go').textContent=G.busy==='list'?'Je cherche des idées…':'Générer des recettes';
 }
@@ -180,24 +182,24 @@ $('actH').addEventListener('change',e=>{const t=new Date(),x=dayOf(t);setDay(t,x
 $('meal').addEventListener('click',e=>{const b=e.target.closest('[data-meal]');if(!b)return;G.meal=b.dataset.meal;G.mealT=Date.now();renderGen()});
 // ---------- CONTEXTE POUR CLAUDE
 const MEALRULE={pdj:'C’EST UN PETIT-DÉJEUNER : uniquement des préparations de petit-déjeuner (tartines, porridge, pancakes, crêpes, œufs brouillés ou au plat, omelette, bowl skyr-granola-fruits, smoothie, pain perdu, brioche…), sucrées ou salées, prêtes en 15 minutes maximum. Jamais un plat de déjeuner ou de dîner (pas de pâtes, riz, viande en sauce, gratin, curry…).',gouter:'C’EST UN GOÛTER : une collation simple, rapide (10 minutes maximum) et facile à emporter si besoin, sucrée ou sucrée-salée. Pas un plat.',recup:'C’EST LA COLLATION DE RÉCUPÉRATION APRÈS LA SÉANCE : prête en 10 minutes, légère et digeste, avec une protéine (laitage, œuf…), un féculent et un fruit. Pas un vrai repas.',dej:'C’est un déjeuner : un plat complet.',diner:'C’est un dîner : un plat complet.'};
-const PORT={g:'Guillaume seul (1 portion)',e:'Elisa seule (1 portion)',ge:'Guillaume et Elisa (2 portions)'};
+const PORT=()=>{const p=PF();return{g:p.a+' (1 portion)',e:p.b+' (1 portion)',ge:p.a+' et '+p.b+' (2 portions)'}};
 function context(){
  const L=s=>{const d=daysTo(s.d);return `- ${s.n} (${ZN[s.zone]||s.zone}) : ${LV[s.lvl]}${s.qty?', '+s.qty:''}${s.d?`, date limite ${fmtD(s.d)}${d<0?' (DÉPASSÉE)':d<=3?' (PROCHE)':''}`:''}${s.p?', À FINIR EN PRIORITÉ':''}`};
  const mk=norm($('must').value),free=s=>!reserved(s)||(mk&&norm(s.n)===mk);
  const have=stock.filter(s=>(s.lvl==='ok'||s.lvl==='low')&&free(s)),ver=stock.filter(s=>s.lvl==='unk'&&free(s)),kept=stock.filter(s=>s.lvl!=='none'&&!free(s)),out=stock.filter(s=>s.lvl==='none');
  const w=who(),meal=MEALS.find(m=>m[0]===G.meal)[1];
  syncAct();const act=[dayTxt(shift(-2),'avant-hier'),dayTxt(shift(-1),'hier'),dayTxt(new Date(),'AUJOURD’HUI'),dayTxt(shift(1),'demain')].join('\n')+`\nHeure actuelle : ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`;const ev=evening();
- const fav=R.filter(r=>r[4]&&/\/10/.test(r[4])).map(r=>`${r[0]} ${r[1]} — ${r[4]}`).join('\n');
+ const avis=PF().avis,fav=R.filter(r=>typeof avis[r[0]]==='string').map(r=>`${r[0]} ${r[1]} — ${avis[r[0]].slice(0,300)}`).join('\n');
  const carnet=R.filter(r=>r[2]==='c'||r[2]==='a').map(r=>`${r[0]} ${r[1]}`).join(' ; ');
  return `Tu es le cuisinier de Food Lab, l'assistant cuisine d'un foyer en France. Réponds en français.
-REPAS DEMANDÉ : ${meal.toUpperCase()}. POUR : ${PORT[w]}.
+REPAS DEMANDÉ : ${meal.toUpperCase()}. POUR : ${PORT()[w]}.
 ${MEALRULE[G.meal]||''}
-ACTIVITÉ SPORTIVE DE GUILLAUME (basketteur) — sers-t'en pour adapter les quantités et les sources d'énergie, sans en faire un long discours :
+ACTIVITÉ SPORTIVE DE ${PF().a.toUpperCase()}${PF().sport?' ('+PF().sport+')':''} — sers-t'en pour adapter les quantités et les sources d'énergie, sans en faire un long discours :
 ${act}
 RÈGLES D'ADAPTATION : jour de séance ou de match (rattrapage compris) : féculents plus généreux (complets loin de la séance, plus simples et digestes près de la séance), protéine à chaque repas, gras et fibres modérés dans les 3 h avant, hydratation. Jour de repos ou séance annulée ou sautée : féculents modérés, plus de légumes, protéines normales. Lendemain de séance ou de match : repas de récupération (protéines, féculents, fruits et légumes riches en eau). Veille de match : dîner digeste avec un peu plus de féculents.
 ${FoodBus.sleepRule(nightToday())}${ev?`ORGANISATION CE SOIR (séance à ${G.h}) : déjeuner complet ; goûter vers ${ev.gouter} : c'est le Crunch Mix programmé (+ un fruit frais si faim, rien à cuisiner) ; dîner léger et digeste vers ${ev.diner} (féculents, protéine maigre, peu de gras et de fibres) ; collation de récupération vers ${ev.recup}, prête en moins de 10 minutes (laitage ou protéine + féculent + fruit, et boire). Si le repas demandé est le dîner, c'est le dîner léger d'avant séance ; si c'est « Après la séance », c'est la collation de récupération.\n`:''}${routCtx()}Ne donne aucun calcul de calories et aucun conseil médical.
 OBJECTIFS PERMANENTS, toujours les deux à la fois : 1) DIÉTÉTIQUE : assiettes équilibrées (légumes ou fruits à chaque repas, protéine de qualité, féculents ajustés à l'activité), cuissons légères, peu de friture et de sucre ajouté ; 2) ORIGINALITÉ : associations nouvelles, épices et cuisines du monde, textures, sans répéter les derniers repas. Le tout reste gourmand et dans ses goûts.
-PROFILS : Guillaume aime le gourmand et le sucré-salé, les textures et les sauces ; il a un mini-four et aime les préparations à l'avance et les portions individuelles. Elisa : au petit-déjeuner, pas de citron, banane, chocolat ni fruits chauds (ce ne sont pas des exclusions générales). Aucune allergie connue.
+PROFILS : ${PF().gouts||'non précisés'}
 STOCK DISPONIBLE (déclaré, quantités approximatives) :
 ${have.map(L).join('\n')||'(vide)'}
 À VÉRIFIER (présence signalée, quantité inconnue) : ${ver.map(s=>s.n).join(', ')||'aucun'}
@@ -342,25 +344,25 @@ const DAYN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 function nextDays(k){const out=[];for(let i=0;i<k;i++){const d=shift(i);let t=dayTxt(d,i===0?'aujourd’hui':'');const x=dayOf(d);if(x.act!=='repos'&&x.h&&+x.h.split(':')[0]>=17)t+=` → soir de séance : goûter renforcé vers ${hm(x.h,-4)}, dîner léger vers ${hm(x.h,-2)}, collation de récup après`;out.push(t)}return out}
 let planS=S.load('planS',false),planN=S.load('planN',5),planBusy=false,planErr='';
 function routDue(hz){const out=[];for(const k of ['pdj','gouter']){const l=left(k),r=ROUT[k];if(r.buy===(r.d||'x'))continue;if(!l||l<=hz)out.push(k)}const r=ROUT.pdj,l=left('pdj');if(r.d&&!r.s2&&l>3&&sinceD(r.d)>=6-hz)out.push('pdj2');return out}
-const DEFMAGS=`Leclerc Drive — magasin principal, toutes les courses courantes
-Lidl ou Aldi — basiques moins chers (farine, lait, œufs, skyr, beurre, conserves)
-Marché de Wazemmes (Lille, mardi, jeudi et dimanche matin) — fruits, légumes, herbes et épices moins chers
-Biocoop Vert’Tige (Lille, 23 rue des Postes) — vrac : fruits secs et à coque, graines, flocons, riz soufflé, céréales, légumineuses sèches, épices, miel
+const DEFMAGS=`Drive — magasin principal, toutes les courses courantes
+Magasin discount — basiques moins chers (farine, lait, œufs, skyr, beurre, conserves)
+Marché — fruits, légumes, herbes et épices moins chers
+Magasin bio — vrac : fruits secs et à coque, graines, flocons, riz soufflé, céréales, légumineuses sèches, épices, miel
 KORO (en ligne) — gros formats moins chers au kilo : edamames et pois chiches grillés, fruits à coque, purées d’oléagineux
-Hill Bar (Lille) — grué de cacao
+Épicerie spécialisée — grué de cacao
 Épicerie asiatique — sauces, nouilles, riz et épices introuvables ailleurs`;
 const mags=()=>S.load('mags',DEFMAGS);
 // Règles sûres : où acheter selon le type de produit (priment sur le choix de l'IA)
 const SRULES=[
  [/edamame|poi chiche grille|feve grillee|legumineuse grillee/,'koro','Introuvable au supermarché · commande en ligne 4 à 7 jours avant'],
- [/grue de cacao|eclat de feve de cacao/,'hill bar','Rare · à réserver en ligne'],
+ [/grue de cacao|eclat de feve de cacao/,'grue de cacao','Rare · à réserver en ligne'],
  [/miso|gochujang|udon|kimchi|nori|panko|mirin|furikake|sauce huitre|nuoc mam|sauce poisson|pate de curry|garam masala|sauce hoisin|vinaigre de riz/,'asiatique','Plus sûr et moins cher en épicerie asiatique'],
  [/puree de noisette|puree d amande|puree de cajou|beurre de cacahuete/,'vrac','En pot, pas en vrac · disponibilité à vérifier au magasin, sinon KORO (pot de 1 kg)'],
  [/cajou|amande|noisette|\bnoi\b|noix|pistache|cacahuete|graine|sesame|chia|\blin\b|courge|tournesol|raisin sec|abricot sec|datte|figue seche|cranberr|baie de goji|flocon|avoine|riz souffle|lentille|poi chiche|haricot sec|quinoa|boulgour|semoule|sarrasin|epice|cumin|paprika|curcuma|cannelle|garam|curry|gingembre moulu|puree de noisette|puree d amande|puree de cajou|beurre de cacahuete|noi de coco rapee|cacao en poudre|\bmiel\b/,'vrac','En vrac, au poids exact : moins cher que les petits sachets']];
 function consolidate(){const main=MAG0(),cnt={};const todo=courses.filter(c=>!c.done);todo.forEach(c=>{const m=c.mag||main;cnt[m]=(cnt[m]||0)+1});let ch=0;
  courses=courses.map(c=>{if(c.done)return c;const m=c.mag||main;if(m===main||storeFor(c.n)||cnt[m]>=5)return c;ch++;return{...c,mag:main,tip:''}});if(ch)S.save('courses',courses);return ch}
 function magBy(kw){const ls=mags().split('\n').map(l=>l.trim()).filter(Boolean);const l=ls.find(x=>norm(x).includes(norm(kw)));return l?l.split('—')[0].trim():null}
-function storeFor(name){const n=norm(name);if(/surgele|frai|creme|yaourt|skyr|kefir|conserve|boite|cuit/.test(n)&&!/edamame/.test(n))return null;for(const [re,kw,tip] of SRULES){if(re.test(n)){const m=magBy(kw);if(m)return{mag:m,tip}}}return null}const MAG0=()=>(mags().split('\n')[0]||'Leclerc Drive').split('—')[0].trim();
+function storeFor(name){const n=norm(name);if(/surgele|frai|creme|yaourt|skyr|kefir|conserve|boite|cuit/.test(n)&&!/edamame/.test(n))return null;for(const [re,kw,tip] of SRULES){if(re.test(n)){const m=magBy(kw);if(m)return{mag:m,tip}}}return null}const MAG0=()=>(mags().split('\n')[0]||'Drive').split('—')[0].trim();
 const BASICS=['sel','poivre','eau','sel et poivre','sel poivre'];
 function buildList(rep){const agg=new Map();
  for(const m of rep)for(const g of (m.ingredients||[])){if(!g||!g.nom)continue;const k=norm(g.nom);if(!k||BASICS.includes(k))continue;
@@ -377,18 +379,18 @@ async function prepList(){
  if(planBusy)return;planBusy=true;planErr='';renderCourses();
  const prompt=context()+`
 
-DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîners, en commençant au prochain repas) pour ${PORT[who()]}, et donne pour CHACUN la liste COMPLÈTE de ses ingrédients avec les quantités. L'appli calcule elle-même la liste de courses à partir de ces ingrédients et du stock.
+DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîners, en commençant au prochain repas) pour ${PORT()[who()]}, et donne pour CHACUN la liste COMPLÈTE de ses ingrédients avec les quantités. L'appli calcule elle-même la liste de courses à partir de ces ingrédients et du stock.
 JOURS À VENIR ET ACTIVITÉ :
 ${nextDays(Math.ceil(planN/1.5)+1).join('\n')}
 RÈGLES :
 - Les soirs de séance, le dîner prévu est le dîner léger d'avant séance ; ajoute aussi à la liste de quoi faire la collation de récupération de ces soirs-là (sans la compter dans le nombre de repas). Le goûter de ces soirs-là est le Crunch Mix programmé.
-- Les petits-déjeuners et goûters de Guillaume sont PROGRAMMÉS (routines ci-dessus) : ne les prévois pas et n'ajoute rien pour eux, leurs courses sont gérées à part. Exception : s'il n'y a AUCUN LOT PRÊT, ajoute de quoi faire des petits-déjeuners et goûters simples jusqu'à la session de préparation (2 à 3 jours, quantités modestes).
+- Les petits-déjeuners et goûters de ${PF().a} sont PROGRAMMÉS (routines ci-dessus) : ne les prévois pas et n'ajoute rien pour eux, leurs courses sont gérées à part. Exception : s'il n'y a AUCUN LOT PRÊT, ajoute de quoi faire des petits-déjeuners et goûters simples jusqu'à la session de préparation (2 à 3 jours, quantités modestes).
 - Les deux objectifs permanents (diététique et originalité) s'appliquent à chaque repas. Varie protéines, légumes et cuisines d'un repas à l'autre. Adapte chaque repas à l'activité du jour.
 ${planS?`- MENU AVEC LE STOCK : construis ces repas à partir de ce qui est déjà là. Au plus UN ingrédient à acheter par repas, et zéro de préférence. Si le stock ne suffit pas pour ${planN} repas, prévois moins de repas plutôt que d'ajouter des achats.
 `:''}- Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().map(s=>s.n).join(', ')+')':''}.
 - INGRÉDIENTS : n'oublie RIEN, y compris la viande ou le poisson, les matières grasses (huile, beurre), les aromates, épices, sauces et condiments. Quantités pour les portions demandées. Seuls sel, poivre et eau peuvent être omis. Nom simple et générique (ex. « Filets de poulet », « Huile d'olive »).
 - « en_stock » : « oui » seulement si le stock disponible en a assez pour ce repas, « partiel » s'il en reste un peu, « non » sinon.
-- « magasin » : choisis dans MES MAGASINS ci-dessous le meilleur endroit pour cet ingrédient (le magasin principal par défaut ; un autre s'il est introuvable au principal, nettement moins cher, ou intéressant en gros format). « conseil » : quelques mots seulement si c'est utile (ex. « moins cher en vrac », « prendre le format 1 kg, sert aussi aux petits-déj »), sinon vide. N'invente aucun prix. Règles fixes : un magasin secondaire (Lidl, Aldi, marché…) seulement s'il y a au moins 5 articles à y acheter, sinon tout au magasin principal ; lait, yaourts, œufs, beurre et produits courants au magasin principal ; fruits secs, fruits à coque, graines, flocons, légumineuses sèches et épices au magasin VRAC ; edamames et pois chiches grillés chez KORO ; grué de cacao chez Hill Bar ; produits asiatiques rares en épicerie asiatique ; produits frais et courants au magasin principal.
+- « magasin » : choisis dans MES MAGASINS ci-dessous le meilleur endroit pour cet ingrédient (le magasin principal par défaut ; un autre s'il est introuvable au principal, nettement moins cher, ou intéressant en gros format). « conseil » : quelques mots seulement si c'est utile (ex. « moins cher en vrac », « prendre le format 1 kg, sert aussi aux petits-déj »), sinon vide. N'invente aucun prix. Règles fixes : un magasin secondaire (discount, marché…) seulement s'il y a au moins 5 articles à y acheter, sinon tout au magasin principal ; lait, yaourts, œufs, beurre et produits courants au magasin principal ; fruits secs, fruits à coque, graines, flocons, légumineuses sèches et épices au magasin VRAC ; edamames et pois chiches grillés chez KORO ; grué de cacao dans le magasin de la liste qui en vend ; produits asiatiques rares en épicerie asiatique ; produits frais et courants au magasin principal.
 MES MAGASINS :
 ${mags()}
 Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase","ingredients":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","en_stock":"oui|partiel|non","magasin":"…","conseil":""}]}]}`;
@@ -439,7 +441,7 @@ $('clist').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;co
 $('cadd').addEventListener('submit',e=>{e.preventDefault();const n=$('ca-n').value.trim();if(!n)return;addCourse(n,$('ca-q').value.trim());$('ca-n').value='';$('ca-q').value=''});
 $('ccopy').addEventListener('click',async()=>{const by=new Map();const byRay=S.load('cgroup','ray')==='ray';for(const c of courses.filter(c=>!c.done).sort((a,b)=>RORDER.indexOf(ray(a))-RORDER.indexOf(ray(b)))){const m=byRay?ray(c):c.mag||MAG0();if(!by.has(m))by.set(m,[]);by.get(m).push(c)}const t=[...by.entries()].map(([m,its])=>m.toUpperCase()+'\n'+its.sort((a,b)=>RORDER.indexOf(ray(a))-RORDER.indexOf(ray(b))).map(c=>'- '+c.n+(c.qty?' ('+c.qty+')':'')+(byRay&&c.mag&&c.mag!==MAG0()?' — '+c.mag:c.tip&&!byRay?' — '+c.tip:'')).join('\n')).join('\n\n');if(!t)return toast('Rien à copier');try{await navigator.clipboard.writeText('COURSES FOOD LAB\n\n'+t);toast('Liste copiée')}catch(err){toast('Copie refusée par le navigateur')}});
 $('cclear').addEventListener('click',()=>{const d=courses.filter(c=>c.done);if(!d.length)return toast('Aucun article coché');delCourses(d.map(c=>c.id));log(`Courses : ${d.length} article(s) coché(s) retiré(s)`);toast(d.length+' article(s) retiré(s)')});
-// ---------- ROUTINES PROGRAMMÉES (petit-déj A/B en alternance, goûter Crunch Mix) — fiches de Guillaume
+// ---------- ROUTINES PROGRAMMÉES (petit-déj A/B en alternance, goûter Crunch Mix)
 const RL={
  A:{titre:'Gaufres chocolat-noisette et smoothie tropical',jour:'Réchauffer 8 à 12 min au mini-four à 160-170 °C, déballé ; mixer le kit mangue-ananas-kiwi avec 100 g de skyr, 120 ml de lait et 10 g de chia pendant la chauffe. Boire un verre d’eau.',
   lot:[['Farine T80','560 g','Épicerie'],['Flocons d’avoine','280 g','Épicerie'],['Levure chimique','4 sachets de 11 g','Épicerie'],['Purée de noisettes','168 g','Épicerie'],['Chocolat noir 70 %','112 g','Épicerie'],['Graines de chia','140 g','Épicerie'],['Sucre','56 g (facultatif)','Épicerie'],['Œufs','14','Frais'],['Beurre','70 g','Frais'],['Lait demi-écrémé','1,82 L (gaufres + 1re semaine)','Frais'],['Skyr nature','1,4 kg (gaufres + 1re semaine)','Frais'],['Mangue','1,4 kg de chair','Fruits et légumes'],['Ananas','980 g de chair','Fruits et légumes'],['Kiwis','7','Fruits et légumes'],['Gingembre frais','28 g','Fruits et légumes']],
@@ -449,7 +451,8 @@ const RL={
   s2:[['Kéfir de lait nature','1,05 L (2e semaine)','Frais'],['Skyr nature','700 g (2e semaine)','Frais']]},
  C:{titre:'Crunch Mix',jour:'Sortir une portion congelée la veille ou le matin, la laisser revenir à température ambiante dans son emballage fermé. Emporter de l’eau et un fruit si envie.',
   lot:[['Riz soufflé nature','280 g (2 sachets de 200 g)','Épicerie'],['Edamames grillés secs','280 g','Épicerie'],['Pois chiches grillés secs','210 g','Épicerie'],['Noix de cajou nature','140 g','Épicerie'],['Amandes nature','70 g','Épicerie'],['Graines de courge','112 g','Épicerie'],['Graines de sésame','42 g','Épicerie'],['Miel','56 g','Épicerie'],['Cerneaux de noix','70 g','Épicerie'],['Grué de cacao nature','42 g','Épicerie'],['Pommes Golden ou Granny','800 g à 1 kg (chips)','Fruits et légumes'],['Paprika et cumin','au goût','Épicerie']],s2:[]}};
-const RMAG=(()=>{const m={},B='Biocoop Vert’Tige',K='KORO',H='Hill Bar';['Riz soufflé nature','Noix de cajou nature','Amandes nature','Graines de courge','Graines de sésame','Miel','Cerneaux de noix','Graines de chia','Lin moulu','Purée de noisettes','Amandes effilées'].forEach(x=>m[norm(x)]=B);['Edamames grillés secs','Pois chiches grillés secs'].forEach(x=>m[norm(x)]=K);m[norm('Grué de cacao nature')]=H;return m})();
+const RKW=(()=>{const m={};['Riz soufflé nature','Noix de cajou nature','Amandes nature','Graines de courge','Graines de sésame','Miel','Cerneaux de noix','Graines de chia','Lin moulu','Purée de noisettes','Amandes effilées'].forEach(x=>m[norm(x)]='vrac');['Edamames grillés secs','Pois chiches grillés secs'].forEach(x=>m[norm(x)]='koro');m[norm('Grué de cacao nature')]='grue de cacao';return m})();
+const routMag=nm=>{const k=RKW[norm(nm)];return k?magBy(k):null};
 let ROUT=S.load('routines',{pdj:{v:'A',d:'',adj:0,s2:false,buy:''},gouter:{d:'',adj:0,buy:''}});
 const N14=14;
 function sinceD(d){return d?-daysTo(d):null}
@@ -457,9 +460,9 @@ function left(k){const r=ROUT[k];if(!r.d)return null;const used=Math.max(0,since
 function rkey(k){return k==='pdj'?ROUT.pdj.v:'C'}
 function nextKey(k){return k==='pdj'?(ROUT.pdj.v==='A'?'B':'A'):'C'}
 function saveRout(){S.save('routines',ROUT)}
-function routCtx(){const p=left('pdj'),g=left('gouter');const none=[p==null||p===0?'petit-déjeuner':'',g==null||g===0?'goûter':''].filter(Boolean);let t='ROUTINES PROGRAMMÉES DE GUILLAUME (ne pas les remplacer) : petit-déjeuner = '+(p!=null?RL[ROUT.pdj.v].titre+' (lot en cours, '+p+' portions restantes)':'routine alternée Gaufres chocolat-noisette / Brioche perdue vanille-amande, par quinzaine')+' ; goûter = Crunch Mix sucré-salé (riz soufflé, edamames, pois chiches, fruits à coque, chips de pomme)'+(g!=null?', '+g+' portions restantes':'')+'. Leurs ingrédients réservés sont listés à part : ne les utilise jamais.\n'+(none.length?`AUCUN LOT PRÊT pour : ${none.join(' et ')} (session de préparation prévue ${prepDay()}). En attendant, un ${none.join(' ou ')} demandé doit être rapide (moins de 10 min, sans cuisson longue), dans l'esprit de la routine (glucides + protéines + fruit).\n`:'');return t}
+function routCtx(){const p=left('pdj'),g=left('gouter');const none=[p==null||p===0?'petit-déjeuner':'',g==null||g===0?'goûter':''].filter(Boolean);let t='ROUTINES PROGRAMMÉES DE '+PF().a.toUpperCase()+' (ne pas les remplacer) : petit-déjeuner = '+(p!=null?RL[ROUT.pdj.v].titre+' (lot en cours, '+p+' portions restantes)':'routine alternée Gaufres chocolat-noisette / Brioche perdue vanille-amande, par quinzaine')+' ; goûter = Crunch Mix sucré-salé (riz soufflé, edamames, pois chiches, fruits à coque, chips de pomme)'+(g!=null?', '+g+' portions restantes':'')+'. Leurs ingrédients réservés sont listés à part : ne les utilise jamais.\n'+(none.length?`AUCUN LOT PRÊT pour : ${none.join(' et ')} (session de préparation prévue ${prepDay()}). En attendant, un ${none.join(' ou ')} demandé doit être rapide (moins de 10 min, sans cuisson longue), dans l'esprit de la routine (glucides + protéines + fruit).\n`:'');return t}
 function routBuy(k){const nk=k==='pdj2'?null:ROUT[k].d?nextKey(k):rkey(k),list=k==='pdj2'?RL[ROUT.pdj.v].s2:RL[nk].lot;let n=0;
- for(const [nm,q,ray] of list){if(k!=='pdj2'&&SL.itemState([nm,q],stock,today()).st==='oui')continue;if(addCourse(nm,q,ray,true,{src:'routine',mag:(storeFor(nm)||{}).mag||RMAG[norm(nm)]||MAG0(),tip:(storeFor(nm)||{}).tip||'',pour:k==='pdj2'?'petit-déj (2e semaine)':k==='pdj'?'petit-déj '+(nk==='A'?'Gaufres':'Brioche'):'Crunch Mix'}))n++}
+ for(const [nm,q,ray] of list){if(k!=='pdj2'&&SL.itemState([nm,q],stock,today()).st==='oui')continue;if(addCourse(nm,q,ray,true,{src:'routine',mag:(storeFor(nm)||{}).mag||routMag(nm)||MAG0(),tip:(storeFor(nm)||{}).tip||'',pour:k==='pdj2'?'petit-déj (2e semaine)':k==='pdj'?'petit-déj '+(nk==='A'?'Gaufres':'Brioche'):'Crunch Mix'}))n++}
  if(k==='pdj2')ROUT.pdj.s2=true;else ROUT[k].buy=ROUT[k].d||'x';if(k!=='pdj2'){ROUT[k].next=nk}saveRout();log(`Courses : ${n} article(s) ajouté(s) pour ${k==='gouter'?'le Crunch Mix':'le petit-déj'}`);toast(n+' article(s) ajouté(s) aux courses');renderAll()}
 // Séance petits-déj et goûters : jour fixe choisi par l'utilisateur, un contrôle à chaque affichage.
 const sessDay=()=>{const n=S.load('prepJour',0);return Number.isInteger(n)&&n>=0&&n<7?n:0};
@@ -484,7 +487,7 @@ $('rout').addEventListener('change',e=>{if(e.target.dataset.sd!=null){S.save('pr
 $('rout').addEventListener('click',e=>{const a=e.target.closest('[data-ra]');if(a){ROUT[a.dataset.ra].adj=(ROUT[a.dataset.ra].adj||0)+(+a.dataset.x);saveRout();renderAll();return}
  const z=e.target.closest('[data-r0]');if(z){const k=z.dataset.r0;ROUT[k]={...ROUT[k],d:'',adj:0,s2:false,buy:''};saveRout();log(`${k==='pdj'?'Petit-déj':'Crunch Mix'} : aucun lot prêt`);toast('Noté : aucun lot prêt');renderAll();return}const pk=e.target.closest('[data-pk]');if(pk){openPrep(pk.dataset.pk);return}const n=e.target.closest('[data-rn]');if(n){const k=n.dataset.rn;if(k==='pdj'&&ROUT.pdj.d)ROUT.pdj.v=nextKey('pdj');ROUT[k]={...ROUT[k],d:today(),adj:0,s2:false};saveRout();log(`Nouveau lot : ${RL[rkey(k)].titre}`);toast('Nouveau lot noté : 14 portions');renderAll()}});
 
-// ---------- PRÉPARATION DES LOTS (étapes reprises des fiches de Guillaume)
+// ---------- PRÉPARATION DES LOTS (étapes reprises des fiches)
 const STEPS={
  A:{temps:'1 h 30 à 2 h 30, plus le refroidissement',mat:'balance, gaufrier, grille, blender, 14 emballages et 14 sachets',et:[
   ['Préparer la pâte','Mélanger 560 g de farine T80, 280 g d’avoine moulue, 42 g de levure chimique, le sel et 56 g de sucre. Fouetter 14 œufs, 980 ml de lait et 700 g de skyr ; réunir, puis ajouter 70 g de beurre fondu tiédi. Repos 10 min : pâte épaisse mais coulante.'],
@@ -529,7 +532,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 function renderPlanning(){$('wplan').innerHTML=[1,2,3,4,5,6,0].map(d=>{const p=planning[d]||{act:'repos',h:''};return `<div class="wp"><span>${DAYN[d].charAt(0).toUpperCase()+DAYN[d].slice(1)}</span><select data-wd="${d}" aria-label="Activité du ${DAYN[d]}">${ACTS.map(([k,t])=>`<option value="${k}"${p.act===k?' selected':''}>${t.replace('Entraînement basket','Basket')}</option>`).join('')}</select><input type="time" data-wh="${d}" value="${esc(p.h||'')}" aria-label="Heure du ${DAYN[d]}" ${p.act==='repos'?'hidden':''}></div>`}).join('')}
 $('wplan').addEventListener('change',e=>{const d=e.target.dataset.wd??e.target.dataset.wh;if(d==null)return;const p={...(planning[d]||{act:'repos',h:''})};if(e.target.dataset.wd!=null){p.act=e.target.value;if(p.act!=='repos'&&!p.h)p.h=p.act==='basket'?'20:30':'18:00'}else p.h=e.target.value;planning={...planning,[d]:p};S.save('planning',planning);log('Planning sportif modifié');renderAll()});
 $('dlcSel').addEventListener('change',e=>{S.save('dlcN',+e.target.value);renderAll()});
-function renderSettings(){$('dlcSel').value=String(dlcN());renderPlanning();renderBus();if(document.activeElement!==$('magTxt'))$('magTxt').value=mags();
+function renderSettings(){renderProfil();$('dlcSel').value=String(dlcN());renderPlanning();renderBus();if(document.activeElement!==$('magTxt'))$('magTxt').value=mags();
  const k=apiKey();$('keyState').textContent=k?`Clé enregistrée sur ce téléphone (…${k.slice(-4)}).`:'Aucune clé enregistrée : la génération de recettes est désactivée.';
  let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}const m=new Date().toISOString().slice(0,7);
  $('cost').textContent=c.m===m?`${c.n} demande${c.n>1?'s':''} ce mois-ci, environ ${(c.usd*0.95).toFixed(2).replace('.',',')} € (estimation d’après les tokens).`:'Aucune demande ce mois-ci.';
@@ -557,9 +560,14 @@ $('ghSave').addEventListener('click',()=>{const v=$('ghIn').value.trim();if(!Mai
 $('ghDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-gh');localStorage.removeItem('fl-gist')}catch(e){}S.save('busst',{});toast('Boîte aux lettres déconnectée');renderSettings()});
 $('ghSync').addEventListener('click',()=>busSync(true));
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
-$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,routines:ROUT,pending:orders,prepJour:sessDay(),codes});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,routines:ROUT,pending:orders,prepJour:sessDay(),codes,profil:PF(),mags:mags()});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+// Code d'infos personnelles : gardé sur ce téléphone, sans toucher au stock.
+function setProfil(d){let ok=false;const p=d.profil;if(p&&typeof p==='object'&&!Array.isArray(p)){const avis={};for(const [k,v] of Object.entries(p.avis&&typeof p.avis==='object'?p.avis:{}))if(R.some(r=>r[0]===k)&&typeof v==='string')avis[k]=v.slice(0,300);const t=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';S.save('profil',{a:t(p.a,30),b:t(p.b,30),sport:t(p.sport,60),gouts:t(p.gouts,2000),avis});ok=true}
+ if(typeof d.mags==='string'&&d.mags.trim()){S.save('mags',d.mags.trim().slice(0,3000));ok=true}
+ if(p&&d.planning&&typeof d.planning==='object'){const pl={};for(const [k,v] of Object.entries(d.planning))if(/^[0-6]$/.test(k)&&v&&ACTS.some(a=>a[0]===v.act)&&/^(\d{2}:\d{2})?$/.test(v.h||''))pl[k]={act:v.act,h:v.h||''};if(Object.keys(pl).length){planning=pl;S.save('planning',planning)}}return ok}
 $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}
- const arr=Array.isArray(d)?d:d.stock;if(!Array.isArray(arr)||!arr.every(s=>s&&typeof s.n==='string'&&typeof s.zone==='string'))return toast('Code non reconnu');
+ const pf=!Array.isArray(d)&&d&&setProfil(d);if(pf&&!d.stock){$('impTxt').value='';log('Import : infos personnelles');toast('Prénoms, goûts et magasins enregistrés');renderAll();renderSettings();return}
+ const arr=Array.isArray(d)?d:d&&d.stock;if(!Array.isArray(arr)||!arr.every(s=>s&&typeof s.n==='string'&&typeof s.zone==='string'))return toast('Code non reconnu');
  const clean=s=>({id:String(s.id||slug(s.n)),n:String(s.n).slice(0,80),zone:ZN[s.zone]?s.zone:'plac',lvl:LV[s.lvl]?s.lvl:'unk',qty:String(s.qty||'').slice(0,60),d:/^\d{4}-\d{2}-\d{2}$/.test(s.d||'')?s.d:'',p:!!s.p,note:String(s.note||'').slice(0,120),...(typeof s.r==='boolean'?{r:s.r}:{}),upd:s.upd||now()});
  stock=arr.map(clean);S.save('stock',stock);
  if(Array.isArray(d.courses)){courses=d.courses.filter(c=>c&&typeof c.n==='string').map(c=>({id:String(c.id||slug(c.n)+Date.now()),n:String(c.n).slice(0,80),qty:String(c.qty||''),ray:String(c.ray||guessRay(c.n)),done:!!c.done}));S.save('courses',courses)}
@@ -664,5 +672,7 @@ $('bc').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='bcNum
  BC={msg:n+' ajouté. Un autre produit ?'};renderScan();toast(n+' ajouté au stock')});
 addEventListener('hashchange',()=>{if(cam){camStop();BC=null;renderScan()}});addEventListener('pagehide',()=>{if(cam){camStop();BC=null;renderScan()}});
 
+function renderProfil(){const p=PF();for(const [id,k] of [['pfA','a'],['pfB','b'],['pfS','sport'],['pfG','gouts']])if(document.activeElement!==$(id))$(id).value=S.load('profil',{})?.[k]||'';const n=Object.keys(p.avis).length;$('pfN').textContent=n?`${n} avis sur les recettes gardés sur ce téléphone.`:'Aucun avis de recette enregistré.'}
+$('pfSave').addEventListener('click',()=>{setProfil({profil:{a:$('pfA').value,b:$('pfB').value,sport:$('pfS').value,gouts:$('pfG').value,avis:PF().avis}});toast('Infos enregistrées sur ce téléphone');renderAll()});
 $('magSave').addEventListener('click',()=>{const v=$('magTxt').value.trim();S.save('mags',v||DEFMAGS);toast('Magasins enregistrés');renderAll()});
 $('magReset').addEventListener('click',()=>{S.save('mags',DEFMAGS);$('magTxt').value=DEFMAGS;toast('Liste par défaut remise')});
