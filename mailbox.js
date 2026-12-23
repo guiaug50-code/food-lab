@@ -1,9 +1,9 @@
 'use strict';
 // Boîte aux lettres partagée entre Sport (Athlete Performance), Sommeil (Sleep Lab) et Repas (Food Lab).
-// Demande de Guillaume du 19/12/2026 : « je veux que tout soit automatique ».
+// Demande du 19/12/2026 : « je veux que tout soit automatique ».
 // Support : UN gist GitHub SECRET, retrouvé par sa description, créé au premier usage.
 // Un fichier par appli ; chaque appli n'écrit que le sien (PATCH d'un seul fichier) : pas d'écrasement croisé.
-// Fichier identique dans les trois dépôts (core/mailbox.js pour AP et Sleep Lab, mailbox.js pour Food Lab).
+// Même code dans les trois dépôts, au prénom retiré près (core/mailbox.js pour AP et Sleep Lab, mailbox.js pour Food Lab).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Mailbox = factory();
@@ -12,7 +12,7 @@
   const MARK = 'Boîte aux lettres Sport · Sommeil · Repas (ne pas supprimer)';
   const FILES = { athlete_performance: 'sport.json', sleep_lab: 'sleep.json', food_lab: 'food.json' };
   const README =
-    '# Boîte aux lettres des applis de Guillaume\n\n' +
+    '# Boîte aux lettres des trois applis\n\n' +
     'Gist secret utilisé automatiquement par Athlete Performance (sport.json), Sleep Lab (sleep.json) et Food Lab.\n' +
     'Contenu : résumés pseudonymes (horaires, type de séance, durée, intensité ; durée et qualité des nuits). Aucune note libre.\n' +
     'Ne pas supprimer ni renommer : les applis le retrouvent par sa description. Pour tout couper, supprime la clé GitHub dans chaque appli.\n';
