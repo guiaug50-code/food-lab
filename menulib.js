@@ -94,7 +94,7 @@
       k = norm(name);
     if (x === k) return true;
     if (a) return b ? a === b : !/ (frai|fraiche) /.test(' ' + k + ' ') && has(k, x);
-    return b ? has(x, k) : true;
+    return b ? has(norm(SL.head(s.n)), k) : true;
   }
   // Lignes de l'écran « Mes épices » : la liste courante, reliée au stock, puis les épices ajoutées.
   function spiceRows(stock) {
