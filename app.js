@@ -4,10 +4,10 @@ const SL=window.StockLib,ML=window.MenuLib,MZ=window.MaisonLib;
 const apiKey=()=>{try{return localStorage.getItem('fl-key')||''}catch(e){return''}};
 const STR={type:'string'},ARR={type:'array',items:{type:'string'}};
 const obj=(p)=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
-const SCH_LIST=obj({recettes:{type:'array',items:obj({titre:STR,duree_min:{type:'integer'},pourquoi:STR,ingredients_stock:ARR,manque:ARR,fiche:STR})}});
-const SCH_RECIPE=obj({titre:STR,portions:STR,duree:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']}})},etapes:ARR,conseil_activite:STR,astuce:STR,conservation:STR});
+const SCH_LIST=obj({recettes:{type:'array',items:obj({titre:STR,duree_min:{type:'integer'},pourquoi:STR,ingredients_stock:ARR,manque:ARR,a_part:STR,fiche:STR})}});
+const SCH_RECIPE=obj({titre:STR,portions:STR,duree:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']}})},a_part:{type:'array',items:obj({pour:STR,nom:STR,quantite:STR,stock:{type:'string',enum:['oui','verifier','non']},comment:STR})},etapes:ARR,conseil_activite:STR,astuce:STR,conservation:STR});
 const RAYS=['Fruits et légumes','Frais','Surgelés','Épicerie'];
-const SCH_PLAN=obj({repas:{type:'array',items:obj({jour:STR,moment:STR,titre:STR,pourquoi:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,rayon:{type:'string',enum:RAYS},en_stock:{type:'string',enum:['oui','partiel','non']},magasin:STR,conseil:STR})}})}});
+const SCH_PLAN=obj({repas:{type:'array',items:obj({jour:STR,moment:STR,titre:STR,pourquoi:STR,ingredients:{type:'array',items:obj({nom:STR,quantite:STR,rayon:{type:'string',enum:RAYS},en_stock:{type:'string',enum:['oui','partiel','non']},magasin:STR,conseil:STR,pour:STR})}})}});
 const SCH_FIX=obj({repas:{type:'array',items:obj({numero:{type:'integer'},...SCH_PLAN.properties.repas.items.properties})}});
 const SCH_COOK=obj({maj:{type:'array',items:obj({id:STR,reste:STR,niveau:{type:'string',enum:['ok','low','none']}})}});
 const SCH_TICKET=obj({magasin:STR,type:{type:'string',enum:['ticket','commande']},retrait:STR,articles:{type:'array',items:obj({ticket:STR,nom:STR,quantite:STR,zone:{type:'string',enum:['frigo','congel','fl','plac']},stock_id:STR,alimentaire:{type:'boolean'},conservation_jours:{type:'integer'}})}});
@@ -171,7 +171,8 @@ const load7=()=>FoodBus.weekLoad([0,1,2,3,4,5,6].map(i=>{const d=shift(-i),x=day
 function renderCharge(){const el=$('charge'),t=new Date(),l=loadOf(t),p=pauseOn(t);el.hidden=!sport&&l.lvl==='repos';if(el.hidden)return;const w=load7();
  el.innerHTML=`Charge du jour : <b>${esc([FoodBus.loadTxt(l),l.min?l.min+' min':'',l.plan?'prévue':''].filter(Boolean).join(' · '))}</b><br>7 derniers jours : ${esc(FoodBus.loadTxt(w))}${w.n?` (${w.n} séance${w.n>1?'s':''})`:''}${p?`<br>Pause basket jusqu’au ${esc(fmtD(p.end))}`:''}`}
 // Infos personnelles (prénoms, goûts, avis, magasins) : jamais dans ce code public, seulement sur le téléphone.
-const PF=()=>{const p=S.load('profil',{})||{},t=(v,d,n)=>String(v||d).slice(0,n);return{a:t(p.a,'Moi',30),b:t(p.b,'2e personne',30),sport:t(p.sport,'',60),gouts:t(p.gouts,'',2000),avis:p.avis&&typeof p.avis==='object'&&!Array.isArray(p.avis)?p.avis:{}}};
+const LK=['ouA','nonA','ouB','nonB'];
+const PF=()=>{const p=S.load('profil',{})||{},t=(v,d,n)=>String(v||d).slice(0,n);return{a:t(p.a,'Moi',30),b:t(p.b,'2e personne',30),sport:t(p.sport,'',60),gouts:t(p.gouts,'',2000),...Object.fromEntries(LK.map(k=>[k,t(p[k],'',1000)])),avis:p.avis&&typeof p.avis==='object'&&!Array.isArray(p.avis)?p.avis:{}}};
 const WHO=()=>{const p=PF();return{g:p.a+' (1 pers.)',ge:p.a+' et '+p.b,e:p.b+' (1 pers.)'}};
 // Étiquettes des notes : prénoms du téléphone, sinon mots neutres.
 const NM=()=>{const p=S.load('profil',{})||{};return{a:String(p.a||'').slice(0,30)||'Toi',b:String(p.b||'').slice(0,30)||'L’autre personne'}};
@@ -187,6 +188,16 @@ function unMeal(x){const r=repas.find(y=>y.rid===x.rid);if(r&&r.src==='menu'){x.
 // Goûts envoyés à l'IA : tous les plats notés, pas seulement les derniers.
 const tl=l=>l.slice(0,40).map(x=>`${x.titre} (${String(x.moy).replace('.',',')}/10)`).join(' ; ')||'rien pour l’instant';
 function tasteCtx(){const t=ML.tastes(repas),p=PF();return [[p.a,t.a],[p.b,t.b]].filter(x=>x[1].total).map(([n,x])=>`GOÛTS DE ${n.toUpperCase()} D'APRÈS SES NOTES (${x.total} plats notés) — aimés : ${tl(x.aimes)}. À ÉVITER : ${tl(x.eviter)}.`).join('\n')||'GOÛTS D’APRÈS LES NOTES : aucune note pour l’instant.'}
+// Ingrédients aimés ou non (v2.4). Seul : la liste de la personne. À deux : plat commun sans les refus de chacun, et la version de l'autre à part.
+const eaters=()=>{const p=PF(),w=who(),a={nom:p.a,oui:ML.list(p.ouA),non:ML.list(p.nonA)},b={nom:p.b,oui:ML.list(p.ouB),non:ML.list(p.nonB)};return w==='g'?[a]:w==='e'?[b]:[a,b]};
+function likeCtx(){const l=eaters();if(!l.some(x=>x.oui.length||x.non.length))return'';
+ let t='INGRÉDIENTS (listes écrites par les personnes qui mangent, à respecter avant tout le reste) :\n'+l.map(x=>`- ${x.nom} : aime ${x.oui.join(', ')||'non précisé'} ; N'AIME PAS ${x.non.join(', ')||'rien de noté'}`).join('\n')+'\n';
+ if(l.length===1)return t+`Repas pour ${l[0].nom} seulement : n'utilise aucun ingrédient de sa liste « n'aime pas », même en petite quantité ou caché dans une sauce.\n`;
+ const s=ML.shared(l[0].non,l[1].non);if(!s.commun.length)return t;
+ t+=`REPAS À DEUX : le plat commun ne contient AUCUN de ces ingrédients : ${s.commun.join(', ')}.\n`;
+ for(const [x,k,o] of [[l[0],s.partA,l[1]],[l[1],s.partB,l[0]]])if(k.length)t+=`${x.nom} peut manger ${k.join(', ')} (seulement ${o.nom} n'en veut pas) : quand un de ces ingrédients va bien avec le plat, propose-le À PART, dans l'assiette de ${x.nom} uniquement, ou une deuxième version simple du plat, sans que l'autre portion y touche. Ne prive pas ${x.nom} de ce qui est dans sa liste « aime ».\n`;
+ return t+`Mets ces ajouts dans « a_part » (ou « pour » = le prénom, dans un menu), jamais dans les ingrédients communs.\n`}
+const refusedBy=n=>eaters().filter(x=>ML.refused(n,x.non)).map(x=>x.nom);
 function renderTastes(){const t=ML.tastes(repas),n=NM(),l=(x,e)=>x.length?esc(x.slice(0,12).map(y=>y.titre+' ('+String(y.moy).replace('.',',')+')').join(' · '))+(x.length>12?` et ${x.length-12} autre(s)`:''):e;const el=$('tastes'),op=el.querySelector('details')?.open;
  el.innerHTML=[[n.a,t.a],[n.b,t.b]].map(([m,x])=>`<div class="tl"><b>${esc(m)}</b>${x.total?`<div><span>Aimés :</span> ${l(x.aimes,'aucun')}</div><div><span>À éviter :</span> ${l(x.eviter,'aucun')}</div>`:'<span>Aucun plat noté.</span>'}</div>`).join('')+(repas.some(r=>r.rid)?`<details${op?' open':''}><summary>Noter ou corriger un plat récent</summary>${repas.filter(r=>r.rid).slice(0,15).map(r=>`<div class="rt"><div class="nm">${esc(r.titre)}<small>${esc(stamp(r.t).split(' ')[0])}</small></div>${rateBox(r,`data-rid="${esc(r.rid)}"`)}</div>`).join('')}</details>`:'')}
 function who(){const w=S.load('who','g');return ['g','ge','e'].includes(w)?w:'g'}
@@ -246,7 +257,7 @@ Ingrédients de base supposés présents : sel, poivre, eau, huile de cuisson.
 FAVORIS NOTÉS DU FOYER :
 ${fav}
 CARNET DU FOYER (titres, pour t'inspirer si c'est faisable) : ${carnet}
-${tasteCtx()}
+${likeCtx()}${tasteCtx()}
 Tiens compte des goûts des personnes qui mangent : ne propose pas un plat « à éviter » ni un plat très proche ; inspire-toi des plats aimés sans les recopier.
 ${planLeft().length?menu?'REPAS DU MENU PRÉCÉDENT PAS ENCORE CUISINÉS (leurs ingrédients sont peut-être achetés : réutilise-les dans des plats DIFFÉRENTS) : '+planLeft().map(x=>x.titre).join(' ; ')+'\n':'REPAS DÉJÀ PRÉVUS AU MENU (leurs ingrédients ont été achetés pour eux, garde-les si possible) : '+planLeft().map(x=>x.titre).join(' ; ')+'\n':''}${orders.length?'EN COMMANDE (pas encore récupéré, ne pas racheter ; utilisable à partir du retrait) : '+orders.map(o=>o.items.map(a=>a.nom).join(', ')+(o.when?' (retrait '+stamp(o.when)+')':'')).join(' ; ')+'\n':''}DERNIERS REPAS CUISINÉS (avec notes sur 10 si données, pour éviter de répéter) :
 ${repas.slice(0,15).map(r=>'- '+r.titre+([[PF().a,r.note],[PF().b,r.note2]].filter(x=>ML.note(x[1])).map((x,i)=>(i?', ':' : ')+x[0]+' '+x[1]+'/10').join(''))).join('\n')||'aucun pour l’instant'}`;
@@ -264,7 +275,7 @@ DEMANDE : propose exactement 4 recettes différentes (styles et techniques vari�
 ${urg.length?'Utilise en priorité ces produits à consommer vite : '+urg.join(', ')+'.':''}
 ${must?'OBLIGATOIRE : chacune des 4 recettes doit utiliser « '+must+' ».':''}
 Si une recette correspond à une fiche du carnet, indique son code (ex. F43).
-Réponds uniquement en JSON : {"recettes":[{"titre":"…","duree_min":25,"pourquoi":"une phrase : ce qu'elle utilise du stock et pourquoi elle convient à l'activité du jour","ingredients_stock":["noms exacts du stock utilisés"],"manque":["ingrédient manquant éventuel"],"fiche":"F43 ou vide"}]}`;
+Réponds uniquement en JSON : {"recettes":[{"titre":"…","duree_min":25,"pourquoi":"une phrase : ce qu'elle utilise du stock et pourquoi elle convient à l'activité du jour","ingredients_stock":["noms exacts du stock utilisés"],"manque":["ingrédient manquant éventuel"],"a_part":"ce qui est servi à part et pour qui, sinon vide","fiche":"F43 ou vide"}]}`;
  try{const r=await ask(prompt,SCH_LIST);G.props=(r&&Array.isArray(r.recettes)?r.recettes:[]).slice(0,4).map(checkProp);if(!G.props.length)G.err='Pas de proposition reçue, réessaie.';G.must=must}
  catch(e){G.err=errText(e)}
  setBusy(false);try{localStorage.setItem('foodlab-props',JSON.stringify({props:G.props,t:Date.now()}))}catch(e){}
@@ -272,13 +283,14 @@ Réponds uniquement en JSON : {"recettes":[{"titre":"…","duree_min":25,"pourqu
 // Contrôle fait par l'appli, sans se fier seulement à l'IA : stock réel et réserve.
 function takes(name){const s=findStock(name);return !!(s&&s.lvl!=='none'&&reserved(s)&&norm(s.n)!==norm(G.must||$('must').value))}
 function checkProp(p){const ko=(p.ingredients_stock||[]).filter(n=>{const s=findStock(n);return !s||s.lvl==='none'||takes(n)});if(!ko.length)return p;return{...p,ingredients_stock:p.ingredients_stock.filter(n=>!ko.includes(n)),manque:[...new Set([...(p.manque||[]).filter(Boolean),...ko])]}}
-function checkRecipe(r){return{...r,ingredients:(r.ingredients||[]).map(x=>{if(BASICS.includes(norm(x.nom))||/^huile/.test(norm(x.nom)))return x;const s=findStock(x.nom);if(!s||s.lvl==='none')return{...x,stock:'non'};if(takes(x.nom))return{...x,stock:'non',res:true};return s.lvl==='unk'?{...x,stock:'verifier'}:x})}}
+const partOf=r=>(Array.isArray(r&&r.a_part)?r.a_part:[]).filter(x=>x&&x.nom);
+function checkRecipe(r){const one=x=>{if(BASICS.includes(norm(x.nom))||/^huile/.test(norm(x.nom)))return x;const s=findStock(x.nom);if(!s||s.lvl==='none')return{...x,stock:'non'};if(takes(x.nom))return{...x,stock:'non',res:true};return s.lvl==='unk'?{...x,stock:'verifier'}:x};return{...r,ingredients:(r.ingredients||[]).map(one).map(x=>{const q=refusedBy(x.nom);return q.length?{...x,refus:q.join(' et ')}:x}),a_part:partOf(r).map(one)}}
 function renderProps(){
  const el=$('props');
  if(G.busy==='list'){el.innerHTML='<p class="wait">Je regarde ton stock et ta journée…</p>';return}
  if(G.err){el.innerHTML=`<div class="alert info">${esc(G.err)}</div>`;return}
  if(!G.props){el.innerHTML='';return}
- el.innerHTML=`<h2>4 idées pour toi <small>touche pour la recette</small></h2>`+G.props.map((p,i)=>`<button type="button" class="prop" data-p="${i}" aria-pressed="${G.detail&&G.detail.i===i}"><h3>${esc(p.titre)}</h3><div class="meta">${p.duree_min?esc(p.duree_min)+' min':''}${p.fiche?' · fiche '+esc(p.fiche):''}</div><p>${esc(p.pourquoi)}</p>${p.manque&&p.manque.filter(Boolean).length?`<div class="miss">Manque : ${esc(p.manque.filter(Boolean).join(', '))}</div>`:''}</button>`).join('');
+ el.innerHTML=`<h2>4 idées pour toi <small>touche pour la recette</small></h2>`+G.props.map((p,i)=>`<button type="button" class="prop" data-p="${i}" aria-pressed="${G.detail&&G.detail.i===i}"><h3>${esc(p.titre)}</h3><div class="meta">${p.duree_min?esc(p.duree_min)+' min':''}${p.fiche?' · fiche '+esc(p.fiche):''}</div><p>${esc(p.pourquoi)}</p>${p.a_part?`<div class="meta">À part : ${esc(p.a_part)}</div>`:''}${(k=>k.length?`<div class="miss">Attention, ingrédient refusé : ${esc(k.join(', '))}</div>`:'')((p.ingredients_stock||[]).filter(n=>refusedBy(n).length))}${p.manque&&p.manque.filter(Boolean).length?`<div class="miss">Manque : ${esc(p.manque.filter(Boolean).join(', '))}</div>`:''}</button>`).join('');
 }
 $('go').addEventListener('click',generate);
 $('props').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openRecipe(+b.dataset.p)});
@@ -289,13 +301,13 @@ async function openP(p,i){
  const prompt=context()+`
 
 RECETTE CHOISIE : « ${p.titre} » (${p.pourquoi})${p.fiche?' — fiche '+p.fiche+' du carnet':''}.
-Donne la recette complète et précise pour les portions demandées : quantités en grammes ou unités, ordre des cuissons, indices de cuisson et de texture, températures à cœur pour viandes et volailles si utile. Ajoute un conseil lié à l'activité du jour (moment de manger, portion, collation). Indique pour chaque ingrédient s'il est en stock.
-Réponds uniquement en JSON : {"titre":"…","portions":"…","duree":"…","ingredients":[{"nom":"nom exact du stock si possible","quantite":"…","stock":"oui|verifier|non"}],"etapes":["…"],"conseil_activite":"…","astuce":"variante ou astuce utile","conservation":"restes : conservation et réchauffage"}`;
+Donne la recette complète et précise pour les portions demandées : quantités en grammes ou unités, ordre des cuissons, indices de cuisson et de texture, températures à cœur pour viandes et volailles si utile. Ajoute un conseil lié à l'activité du jour (moment de manger, portion, collation). Indique pour chaque ingrédient s'il est en stock. « a_part » : liste vide si tout le monde mange la même chose.
+Réponds uniquement en JSON : {"titre":"…","portions":"…","duree":"…","ingredients":[{"nom":"nom exact du stock si possible","quantite":"…","stock":"oui|verifier|non"}],"a_part":[{"pour":"prénom","nom":"ingrédient servi à cette personne seulement","quantite":"…","stock":"oui|verifier|non","comment":"quand et comment l'ajouter dans son assiette"}],"etapes":["…"],"conseil_activite":"…","astuce":"variante ou astuce utile","conservation":"restes : conservation et réchauffage"}`;
  try{const r=checkRecipe(await ask(prompt,SCH_RECIPE));if(G.detail&&G.detail.p===p){G.detail.r=r;renderDetail()}}
  catch(e){if(G.detail&&G.detail.p===p){G.detail.err=errText(e);renderDetail()}}
 }
 function lvlDown(l){return{ok:'low',low:'none',unk:'low',none:'none'}[l]||'low'}
-async function cookAuto(d){const ing=d.r.ingredients||[],seen=new Set();const used=ing.filter(x=>!x.res).map(x=>({s:findStock(x.nom),q:x.quantite||'',n:x.nom})).filter(c=>c.s&&!ML.isSpice(c.s)&&!seen.has(c.s.id)&&seen.add(c.s.id));
+async function cookAuto(d){const ing=[...(d.r.ingredients||[]),...partOf(d.r)],seen=new Set();const used=ing.filter(x=>!x.res).map(x=>({s:findStock(x.nom),q:x.quantite||'',n:x.nom})).filter(c=>c.s&&!ML.isSpice(c.s)&&!seen.has(c.s.id)&&seen.add(c.s.id));
  G.cooked='busy';renderDetail();let maj=null;
  if(used.length&&apiKey()){try{const r=await ask(`Mets à jour un stock de cuisine après une recette. Pour chaque produit, estime ce qu'il reste après avoir retiré la quantité utilisée. « reste » : quantité restante lisible (ex. « 200 g », « 3 », « ≈ ½ pot ») ou vide si inconnue ; « niveau » : ok (il en reste assez pour un autre usage), low (il en reste un peu), none (épuisé). Si la quantité en stock est inconnue, baisse prudemment d'un cran. Lis la remarque : elle peut donner le format (« 2 » + « 120 g égoutté » = 2 boîtes de 120 g égoutté).
 RECETTE : ${d.r.titre||d.p.titre} (${d.r.portions||''})
@@ -312,9 +324,10 @@ function renderDetail(scroll){
  if(d.err){el.innerHTML=`<div class="alert info">${esc(d.err)}</div>`;return}
  if(!d.r){el.innerHTML=`<div class="recipe"><h3>${esc(d.p.titre)}</h3><p class="wait">J’écris la recette…</p></div>`;if(scroll)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  const r=d.r,ing=Array.isArray(r.ingredients)?r.ingredients:[],et=Array.isArray(r.etapes)?r.etapes:[];
- const missing=ing.filter(x=>x.stock==='non');
+ const part=partOf(r),missing=[...ing,...part].filter(x=>x.stock==='non');
  let h=`<div class="recipe"><h3>${esc(r.titre||d.p.titre)}</h3><div class="note">${esc([r.portions,r.duree].filter(Boolean).join(' · '))}</div>
- <h4>Ingrédients</h4><ul>${ing.map(x=>`<li${x.stock==='non'?' class="no"':''}>${esc(x.quantite)} ${esc(x.nom)}${x.res?' (réservé petits-déj et goûters : à acheter en plus)':x.stock==='non'?' (à acheter)':x.stock==='verifier'?' (à vérifier)':''}</li>`).join('')}</ul>
+ <h4>Ingrédients</h4><ul>${ing.map(x=>`<li${x.stock==='non'?' class="no"':''}>${esc(x.quantite)} ${esc(x.nom)}${x.res?' (réservé petits-déj et goûters : à acheter en plus)':x.stock==='non'?' (à acheter)':x.stock==='verifier'?' (à vérifier)':''}${x.refus?` <b class="no">(${esc(x.refus)} n’aime pas : ne l’ajoute pas au plat commun)</b>`:''}</li>`).join('')}</ul>
+ ${part.length?`<h4>À part</h4><ul>${part.map(x=>`<li><b>Pour ${esc(x.pour)} :</b> ${esc(x.quantite)} ${esc(x.nom)}${x.stock==='non'?' (à acheter)':x.stock==='verifier'?' (à vérifier)':''}${x.comment?'. '+esc(x.comment):''}</li>`).join('')}</ul>`:''}
  <h4>Étapes</h4><ol>${et.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
  ${r.conseil_activite?`<div class="tip"><b>Avec ta journée :</b> ${esc(r.conseil_activite)}</div>`:''}
  ${r.astuce?`<p class="note"><b>Astuce :</b> ${esc(r.astuce)}</p>`:''}${r.conservation?`<p class="note"><b>Restes :</b> ${esc(r.conservation)}</p>`:''}
@@ -326,12 +339,12 @@ function renderDetail(scroll){
 $('detail').addEventListener('click',async e=>{
  const d=G.detail;if(!d||!d.r)return;
  const ck=e.target.closest('[data-ck]');if(ck){G.cooked[+ck.dataset.ck].v=ck.dataset.v;renderDetail();return}
- const a=e.target.closest('[data-r]')?.dataset.r;const ing=d.r.ingredients||[];
+ const a=e.target.closest('[data-r]')?.dataset.r;const ing=[...(d.r.ingredients||[]),...partOf(d.r).map(x=>({...x,nom:x.nom}))];
  if(a==='cook'){if(G.cooked)return;cookAuto(d)}
  else if(a==='undo'){const c=G.cooked;if(!c||!c.prev)return;for(const p of c.prev)putStock(p);log(`Mise à jour du stock annulée (${d.r.titre||d.p.titre})`);c.ch=[];c.prev=null;toast('Stock remis comme avant');renderDetail()}
  else if(a==='fix'){location.hash='stock'}
  else if(a==='buy'){const m=ing.filter(x=>x.stock==='non');m.forEach(x=>addCourse(x.nom,x.quantite,null,true,{pour:d.r.titre||d.p.titre}));toast(m.length+' article(s) ajouté(s) aux courses');log(`Courses : manquants de « ${d.r.titre} » ajoutés`)}
- else if(a==='copy'){const r=d.r;const t=`${r.titre}\n${[r.portions,r.duree].filter(Boolean).join(' · ')}\n\nIngrédients\n${ing.map(x=>'- '+x.quantite+' '+x.nom).join('\n')}\n\nÉtapes\n${(r.etapes||[]).map((x,i)=>(i+1)+'. '+x).join('\n')}${r.conseil_activite?'\n\n'+r.conseil_activite:''}`;try{await navigator.clipboard.writeText(t);toast('Recette copiée')}catch(err){toast('Copie refusée par le navigateur')}}
+ else if(a==='copy'){const r=d.r;const t=`${r.titre}\n${[r.portions,r.duree].filter(Boolean).join(' · ')}\n\nIngrédients\n${ing.map(x=>'- '+x.quantite+' '+x.nom+(x.pour?' (à part, pour '+x.pour+')':'')).join('\n')}\n\nÉtapes\n${(r.etapes||[]).map((x,i)=>(i+1)+'. '+x).join('\n')}${r.conseil_activite?'\n\n'+r.conseil_activite:''}`;try{await navigator.clipboard.writeText(t);toast('Recette copiée')}catch(err){toast('Copie refusée par le navigateur')}}
 });
 // ---------- STOCK
 function renderStock(){
@@ -509,17 +522,18 @@ RÈGLES :
 - Les deux objectifs permanents (diététique et originalité) s'appliquent à chaque repas. Varie protéines, légumes et cuisines d'un repas à l'autre. Adapte chaque repas à l'activité du jour.
 ${stockRule}- Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().map(s=>s.n).join(', ')+')':''}.
 - INGRÉDIENTS : n'oublie RIEN, y compris la viande ou le poisson, les matières grasses (huile, beurre), les aromates, épices, sauces et condiments. Quantités pour les portions demandées. Seuls sel, poivre et eau peuvent être omis. Nom simple et générique (ex. « Filets de poulet », « Huile d'olive »).
+- « pour » : vide si tout le monde en mange ; sinon le prénom de la seule personne servie avec cet ingrédient.
 - « en_stock » : « oui » seulement si le stock disponible en a assez pour ce repas, « partiel » s'il en reste un peu, « non » sinon.
 - « magasin » : choisis dans MES MAGASINS ci-dessous le meilleur endroit pour cet ingrédient (le magasin principal par défaut ; un autre s'il est introuvable au principal, nettement moins cher, ou intéressant en gros format). « conseil » : quelques mots seulement si c'est utile (ex. « moins cher en vrac », « prendre le format 1 kg, sert aussi aux petits-déj »), sinon vide. N'invente aucun prix. Règles fixes : un magasin secondaire (discount, marché…) seulement s'il y a au moins 5 articles à y acheter, sinon tout au magasin principal ; lait, yaourts, œufs, beurre et produits courants au magasin principal ; fruits secs, fruits à coque, graines, flocons, légumineuses sèches et épices au magasin VRAC ; edamames et pois chiches grillés chez KORO ; grué de cacao dans le magasin de la liste qui en vend ; produits asiatiques rares en épicerie asiatique ; produits frais et courants au magasin principal.
 MES MAGASINS :
 ${mags()}
 ${rules}
-Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase","ingredients":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","en_stock":"oui|partiel|non","magasin":"…","conseil":""}]}]}`;
+Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner","titre":"…","pourquoi":"une phrase","ingredients":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","en_stock":"oui|partiel|non","magasin":"…","conseil":"","pour":""}]}]}`;
  try{
   const r=await ask(prompt,SCH_PLAN);r.repas=(Array.isArray(r.repas)?r.repas:[]).slice(0,12).filter(x=>x&&x.titre);
   if(!r.repas.length)throw{code:'vide'};
   const chk=await verify(r,ctx,rules,stockRule,seen);
-  const items=(r.repas||[]).slice(0,12).map((x,i)=>({id:'p'+Date.now().toString(36)+i,jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),pourquoi:String(x.pourquoi||''),ing:(x.ingredients||[]).map(g=>({n:String(g.nom||''),q:String(g.quantite||'')})),done:false})).filter(x=>x.titre);
+  const items=(r.repas||[]).slice(0,12).map((x,i)=>({id:'p'+Date.now().toString(36)+i,jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),pourquoi:String(x.pourquoi||''),ing:(x.ingredients||[]).map(g=>({n:String(g.nom||''),q:String(g.quantite||''),...(g.pour?{pour:String(g.pour).slice(0,30)}:{})})),done:false})).filter(x=>x.titre);
   menus=seen;S.save('menus',menus);plan={t:now(),items,check:chk};S.save('plan',plan);
   courses=courses.filter(c=>c.done||c.src!=='plan');S.save('courses',courses);
   const k=buildList(r.repas||[]);
@@ -528,9 +542,9 @@ Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner",
  planBusy=false;renderAll();
 }
 // Contrôle du menu par l'appli, sans IA. S'il reste des défauts : UNE seule demande de correction, puis on montre ce qui reste.
-const chkMeals=l=>l.map(x=>({jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),ing:(Array.isArray(x.ingredients)?x.ingredients:[]).map(g=>({n:String(g&&g.nom||'')}))}));
+const chkMeals=l=>l.map(x=>({jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),ing:(Array.isArray(x.ingredients)?x.ingredients:[]).map(g=>({n:String(g&&g.nom||''),pour:String(g&&g.pour||'')}))}));
 async function verify(r,ctx,rules,stockRule,seen){
- const c={today:today(),history:[...seen.flatMap(m=>m.titres),...repas.slice(0,15).map(x=>x.titre)],sessions:[-1,0,1,2,3,4,5,6,7,8].map(i=>shift(i)).filter(d=>dayOf(d).act!=='repos').map(d=>({date:dkey(d),time:dayOf(d).h||null}))};
+ const c={today:today(),gouts:eaters(),history:[...seen.flatMap(m=>m.titres),...repas.slice(0,15).map(x=>x.titre)],sessions:[-1,0,1,2,3,4,5,6,7,8].map(i=>shift(i)).filter(d=>dayOf(d).act!=='repos').map(d=>({date:dkey(d),time:dayOf(d).h||null}))};
  let k=ML.checkMenu(chkMeals(r.repas),c),fix='';
  if(k.ko.length){try{const f=await ask(ctx+`
 
@@ -542,7 +556,7 @@ ${rules}
 ${stockRule}DÉFAUTS TROUVÉS PAR L'APPLI :
 ${k.ko.map(x=>`- repas ${x.i+1} : ${x.txt}`).join('\n')}
 DEMANDE : corrige seulement ces défauts, pour ${PORT()[who()]}. Renvoie UNIQUEMENT les repas à changer, complets (tous les ingrédients avec quantités), avec leur numéro, le même jour et le même moment. Vérifie que le changement ne crée pas un nouveau défaut avec les repas voisins. « magasin » : ${MAG0()} sauf produit introuvable là-bas ; « conseil » vide.
-Réponds uniquement en JSON : {"repas":[{"numero":2,"jour":"…","moment":"…","titre":"…","pourquoi":"une phrase","ingredients":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","en_stock":"oui|partiel|non","magasin":"…","conseil":""}]}]}`,SCH_FIX);
+Réponds uniquement en JSON : {"repas":[{"numero":2,"jour":"…","moment":"…","titre":"…","pourquoi":"une phrase","ingredients":[{"nom":"…","quantite":"…","rayon":"Fruits et légumes|Frais|Surgelés|Épicerie","en_stock":"oui|partiel|non","magasin":"…","conseil":"","pour":""}]}]}`,SCH_FIX);
    const m=ML.mergeFix(r.repas,f&&f.repas),k2=ML.checkMenu(chkMeals(m),c);if(k2.ko.length<k.ko.length){r.repas=m;k=k2;fix='fait'}else fix='rien'}catch(e){fix='echec'}}
  return{ok:k.ok,ko:k.ko.map(x=>x.txt),flou:k.flou,fix}}
 function checkCard(){const k=plan&&plan.check;if(!k)return'';const l=x=>(Array.isArray(x)?x:[]).map(String),ok=l(k.ok),ko=l(k.ko),fl=l(k.flou),fx={fait:'J’ai fait corriger le menu une fois.',rien:'J’ai demandé une correction, mais elle n’a pas fait mieux : j’ai gardé le premier menu.',echec:'La demande de correction a échoué : c’est le premier menu.'}[k.fix];
@@ -709,7 +723,7 @@ $('ghSync').addEventListener('click',()=>busSync(true));
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
 $('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,routines:ROUT,pending:orders,prepJour:sessDay(),codes,maison,profil:PF(),mags:mags(),menus});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
 // Code d'infos personnelles : gardé sur ce téléphone, sans toucher au stock.
-function setProfil(d){let ok=false;const p=d.profil;if(p&&typeof p==='object'&&!Array.isArray(p)){const avis={};for(const [k,v] of Object.entries(p.avis&&typeof p.avis==='object'?p.avis:{}))if(R.some(r=>r[0]===k)&&typeof v==='string')avis[k]=v.slice(0,300);const t=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';S.save('profil',{a:t(p.a,30),b:t(p.b,30),sport:t(p.sport,60),gouts:t(p.gouts,2000),avis});ok=true}
+function setProfil(d){let ok=false;const p=d.profil;if(p&&typeof p==='object'&&!Array.isArray(p)){const avis={};for(const [k,v] of Object.entries(p.avis&&typeof p.avis==='object'?p.avis:{}))if(R.some(r=>r[0]===k)&&typeof v==='string')avis[k]=v.slice(0,300);const t=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';S.save('profil',{a:t(p.a,30),b:t(p.b,30),sport:t(p.sport,60),gouts:t(p.gouts,2000),...Object.fromEntries(LK.map(k=>[k,t(p[k],1000)]).filter(x=>x[1])),avis});ok=true}
  if(typeof d.mags==='string'&&d.mags.trim()){S.save('mags',d.mags.trim().slice(0,3000));ok=true}
  if(p&&d.planning&&typeof d.planning==='object'){const pl={};for(const [k,v] of Object.entries(d.planning))if(/^[0-6]$/.test(k)&&v&&ACTS.some(a=>a[0]===v.act)&&/^(\d{2}:\d{2})?$/.test(v.h||''))pl[k]={act:v.act,h:v.h||''};if(Object.keys(pl).length){planning=pl;S.save('planning',planning)}}return ok}
 $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){return toast('Texte non reconnu : colle le code complet')}
@@ -832,7 +846,7 @@ $('bc').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='bcNum
  BC={msg:n+' ajouté. Un autre produit ?'};renderScan();toast(n+' ajouté au stock')});
 addEventListener('hashchange',()=>{if(cam){camStop();BC=null;renderScan()}});addEventListener('pagehide',()=>{if(cam){camStop();BC=null;renderScan()}});
 
-function renderProfil(){const p=PF();for(const [id,k] of [['pfA','a'],['pfB','b'],['pfS','sport'],['pfG','gouts']])if(document.activeElement!==$(id))$(id).value=S.load('profil',{})?.[k]||'';const n=Object.keys(p.avis).length;$('pfN').textContent=n?`${n} avis sur les recettes gardés sur ce téléphone.`:'Aucun avis de recette enregistré.'}
-$('pfSave').addEventListener('click',()=>{setProfil({profil:{a:$('pfA').value,b:$('pfB').value,sport:$('pfS').value,gouts:$('pfG').value,avis:PF().avis}});toast('Infos enregistrées sur ce téléphone');renderAll()});
+function renderProfil(){const p=PF(),nn=NM();$('lkA').textContent=nn.a;$('lkB').textContent=nn.b;for(const [id,k] of [['pfA','a'],['pfB','b'],['pfS','sport'],['pfG','gouts'],...LK.map(k=>['pf-'+k,k])])if(document.activeElement!==$(id))$(id).value=S.load('profil',{})?.[k]||'';const n=Object.keys(p.avis).length;$('pfN').textContent=n?`${n} avis sur les recettes gardés sur ce téléphone.`:'Aucun avis de recette enregistré.'}
+$('pfSave').addEventListener('click',()=>{setProfil({profil:{a:$('pfA').value,b:$('pfB').value,sport:$('pfS').value,gouts:$('pfG').value,...Object.fromEntries(LK.map(k=>[k,$('pf-'+k).value])),avis:PF().avis}});toast('Infos enregistrées sur ce téléphone');renderAll()});
 $('magSave').addEventListener('click',()=>{const v=$('magTxt').value.trim();S.save('mags',v||DEFMAGS);toast('Magasins enregistrés');renderAll()});
 $('magReset').addEventListener('click',()=>{S.save('mags',DEFMAGS);$('magTxt').value=DEFMAGS;toast('Liste par défaut remise')});

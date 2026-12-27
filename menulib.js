@@ -34,6 +34,16 @@
     };
     return { a: one('note'), b: one('note2') };
   }
+  // ---------- INGRÉDIENTS AIMÉS OU NON (v2.4) : listes écrites à la main, une par personne.
+  const list = (t) => [...new Map(String(t || '').split(/[,;\n]+/).map(flat).filter(Boolean).map((x) => [norm(x), x.slice(0, 60)])).entries()].filter(([k]) => k).map(([, x]) => x).slice(0, 60);
+  // Premier ingrédient refusé contenu dans ce nom (« Feta AOP émiettée » contient « feta »), sinon ''.
+  const refused = (name, list) => { const k = norm(name || ''); return (list || []).find((x) => has(k, norm(x))) || ''; };
+  // Repas à deux. commun : à écarter du plat ; part : refusé par une seule personne, donc possible à part pour l'autre.
+  function shared(nonA, nonB) {
+    const only = (l, o) => l.filter((x) => !refused(x, o));
+    return { commun: list([...nonA, ...nonB].join(',')), partA: only(nonB, nonA), partB: only(nonA, nonB) };
+  }
+
   // Un plat noté n'est jamais effacé ; les plats sans note sont gardés parmi les « max » derniers.
   const keepMeals = (repas, max) => repas.filter((r, i) => i < max || note(r.note) || note(r.note2));
 
@@ -220,6 +230,18 @@
         if (old) bad('repete', x.i, `${nm(x.i)} : plat déjà vu récemment${norm(old) === norm(x.m.titre) ? '' : ` (${flat(old)})`}`);
       }),
     );
+    // gouts : [{ nom, non: [ingrédients] }] = les personnes qui mangent. Un ingrédient « pour » une seule personne est servi à part.
+    const eat = (ctx.gouts || []).filter((g) => g && g.non && g.non.length);
+    if (eat.length)
+      rule('vos ingrédients refusés sont écartés', () =>
+        meals.forEach((m, i) => {
+          for (const g of eat)
+            for (const x of m.ing || []) {
+              const r = x.pour && norm(x.pour) !== norm(g.nom) ? '' : refused(x.n, g.non);
+              if (r) return bad('gout', i, `${nm(i)} contient « ${flat(x.n)} », que ${g.nom} n’aime pas`);
+            }
+        }),
+      );
     rule('protéine différente d’un repas à l’autre', () => {
       const pr = main.map((x) => protein(x.m));
       main.forEach((x, p) => {
@@ -259,5 +281,5 @@
     }
     return out;
   }
-  return { LIKE, AVOID, note, tastes, keepMeals, SPICES, spiceId, isSpice, spiceFits, spiceRows, sameDish, protein, vegetable, starch, mealDate, checkMenu, mergeFix };
+  return { LIKE, AVOID, note, tastes, keepMeals, SPICES, spiceId, isSpice, spiceFits, spiceRows, sameDish, protein, vegetable, starch, mealDate, checkMenu, mergeFix, list, refused, shared };
 });

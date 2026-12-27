@@ -148,4 +148,13 @@ check('Correction : seuls les repas valides sont remplacés, jour et moment gard
   assert.deepStrictEqual(r[1], { jour: 'c', moment: 'd', titre: 'Neuf', ingredients: [{ nom: 'Riz' }] });
   assert.strictEqual(M.mergeFix(m, undefined).length, 2);
 });
+check('Goûts à deux : refus écartés du plat commun, version de l’autre à part', () => {
+  assert.deepStrictEqual(M.list(' Feta, betterave ;feta\n Olives '), ['feta', 'betterave', 'Olives']);
+  assert.deepStrictEqual([M.refused('Feta AOP émiettée', ['feta']), M.refused('Fétuque', ['feta']), M.refused('Olive noire', ['Olives'])], ['feta', '', 'Olives']);
+  const s = M.shared(['betterave', 'foie'], ['feta', 'foie']);
+  assert.deepStrictEqual([s.commun, s.partA, s.partB], [['betterave', 'foie', 'feta'], ['feta'], ['betterave']]);
+  const G = [{ nom: 'Alix', non: ['betterave'] }, { nom: 'Sam', non: ['feta'] }];
+  const one = (x) => M.checkMenu([{ jour: 'lundi 11/01', moment: 'Dîner', titre: 'Salade de poulet', ing: [{ n: 'Poulet' }, { n: 'Courgettes' }, { n: 'Riz' }, x] }], { ...CTX, sessions: [], gouts: G }).ko.filter((k) => k.k === 'gout').length;
+  assert.deepStrictEqual([one({ n: 'Feta AOP' }), one({ n: 'Feta AOP', pour: 'Alix' }), one({ n: 'Feta AOP', pour: 'Sam' }), one({ n: 'Persil' })], [1, 0, 1, 0]);
+});
 console.log('\n' + n + ' contrôles réussis.');
