@@ -431,6 +431,31 @@ let n = 0;
       assert.deepStrictEqual(by(await read(q, 'maison')), by(await read(p3, 'maison')));
       assert.strictEqual((await read(q, 'stock')).find((x) => x.id === 'creme').o, day(0));
     });
+    await check('Goûts à deux (v2.4) : listes enregistrées, consigne, feta à part, repas seul', async () => {
+      const q = await open({ stock: [...stock, item('feta', 'Feta', 'frigo', 'ok', '200 g')], key, profil, planning: {} });
+      await go(q, 'reglages');
+      assert.strictEqual(await q.textContent('#lkB'), 'Sam');
+      await q.fill('#pf-ouA', 'feta'); await q.fill('#pf-nonA', 'betterave'); await q.fill('#pf-nonB', 'Feta'); await q.click('#pfSave');
+      const pr = await read(q, 'profil');
+      assert.deepStrictEqual([pr.ouA, pr.nonA, pr.nonB, 'ouB' in pr], ['feta', 'betterave', 'Feta', false]);
+      await view(q, '20-gouts', '#lkA');
+      await go(q, 'cuisiner'); await q.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+      await q.click('[data-who=ge]');
+      answer = { recettes: [{ titre: 'Poulet grillé', duree_min: 20, pourquoi: 'x', ingredients_stock: ['Poulet', 'Riz'], manque: [], a_part: 'feta pour Alix', fiche: '' }, { titre: 'Riz à la feta', duree_min: 20, pourquoi: 'x', ingredients_stock: ['Riz', 'Feta'], manque: [], a_part: '', fiche: '' }] };
+      await q.click('#go'); await q.waitForSelector('.prop');
+      assert.match(last(), /plat commun ne contient AUCUN de ces ingrédients : betterave, Feta/);
+      assert.match(last(), /Alix peut manger Feta \(seulement Sam n'en veut pas\)/);
+      const props = await q.textContent('#props');
+      assert.ok(props.includes('À part : feta pour Alix') && props.includes('Attention, ingrédient refusé : Feta'));
+      answer = { titre: 'Poulet grillé', portions: '2', duree: '20 min', ingredients: [{ nom: 'Poulet', quantite: '300 g', stock: 'oui' }], a_part: [{ pour: 'Alix', nom: 'Feta', quantite: '40 g', stock: 'oui', comment: 'Émiette-la dans son assiette' }], etapes: ['Cuire.'], conseil_activite: '', astuce: '', conservation: '' };
+      await q.click('.prop'); await q.waitForSelector('.recipe [data-r=cook]');
+      assert.match(await q.textContent('#detail'), /À part\s*Pour Alix : 40 g Feta\. Émiette-la/); assert.ok(await wide(q) <= 0);
+      await view(q, '21-a-part', '.recipe');
+      await q.click('[data-r=cook]'); assert.match(await q.textContent('#detail .use'), /Poulet.*Feta.*prévu : 40 g/s); await q.click('#detail [data-uno]'); // l’ingrédient à part est compté aussi
+      await q.click('[data-who=g]'); answer = { recettes: [] }; await q.click('#go'); await q.waitForTimeout(300);
+      assert.match(last(), /Repas pour Alix seulement/); assert.ok(!/plat commun ne contient/.test(last()) && !/Sam : aime/.test(last()));
+      await q.context().close();
+    });
     await check('Aucune erreur de page, aucun autre site contacté', () => {
       assert.deepStrictEqual(errors, []);
       assert.ok(outside.every((x) => /api\.anthropic\.com|api\.github\.com/.test(x.u)));
