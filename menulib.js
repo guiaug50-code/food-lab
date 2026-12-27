@@ -238,7 +238,7 @@
           for (const g of eat)
             for (const x of m.ing || []) {
               const r = x.pour && norm(x.pour) !== norm(g.nom) ? '' : refused(x.n, g.non);
-              if (r) return bad('gout', i, `${nm(i)} contient « ${flat(x.n)} », que ${g.nom} n’aime pas`);
+              if (r) return bad('gout', i, `${nm(i)} contient « ${flat(x.n)} », que ${g.nom} déteste`);
             }
         }),
       );

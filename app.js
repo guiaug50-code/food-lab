@@ -170,7 +170,8 @@ const load7=()=>FoodBus.weekLoad([0,1,2,3,4,5,6].map(i=>{const d=shift(-i),x=day
 function renderCharge(){const el=$('charge'),t=new Date(),l=loadOf(t),p=pauseOn(t);el.hidden=!sport&&l.lvl==='repos';if(el.hidden)return;const w=load7();
  el.innerHTML=`Charge du jour : <b>${esc([FoodBus.loadTxt(l),l.min?l.min+' min':'',l.plan?'prévue':''].filter(Boolean).join(' · '))}</b><br>7 derniers jours : ${esc(FoodBus.loadTxt(w))}${w.n?` (${w.n} séance${w.n>1?'s':''})`:''}${p?`<br>Pause basket jusqu’au ${esc(fmtD(p.end))}`:''}`}
 // Infos personnelles (prénoms, goûts, avis, magasins) : jamais dans ce code public, seulement sur le téléphone.
-const LK=['ouA','nonA','ouB','nonB'];
+// nonA, nonB : déteste. tolA, tolB : tolère. Tout le reste compte comme aimé (v2.4.2).
+const LK=['nonA','tolA','nonB','tolB'];
 const PF=()=>{const p=S.load('profil',{})||{},t=(v,d,n)=>String(v||d).slice(0,n);return{a:t(p.a,'Moi',30),b:t(p.b,'2e personne',30),sport:t(p.sport,'',60),gouts:t(p.gouts,'',2000),...Object.fromEntries(LK.map(k=>[k,t(p[k],'',1000)])),avis:p.avis&&typeof p.avis==='object'&&!Array.isArray(p.avis)?p.avis:{}}};
 const WHO=()=>{const p=PF();return{g:p.a+' (1 pers.)',ge:p.a+' et '+p.b,e:p.b+' (1 pers.)'}};
 // Étiquettes des notes : prénoms du téléphone, sinon mots neutres.
@@ -188,13 +189,14 @@ function unMeal(x){const r=repas.find(y=>y.rid===x.rid);if(r&&r.src==='menu'){x.
 const tl=l=>l.slice(0,40).map(x=>`${x.titre} (${String(x.moy).replace('.',',')}/10)`).join(' ; ')||'rien pour l’instant';
 function tasteCtx(){const t=ML.tastes(repas),p=PF();return [[p.a,t.a],[p.b,t.b]].filter(x=>x[1].total).map(([n,x])=>`GOÛTS DE ${n.toUpperCase()} D'APRÈS SES NOTES (${x.total} plats notés) — aimés : ${tl(x.aimes)}. À ÉVITER : ${tl(x.eviter)}.`).join('\n')||'GOÛTS D’APRÈS LES NOTES : aucune note pour l’instant.'}
 // Ingrédients aimés ou non (v2.4). Seul : la liste de la personne. À deux : plat commun sans les refus de chacun, et la version de l'autre à part.
-const eaters=()=>{const p=PF(),w=who(),a={nom:p.a,oui:ML.list(p.ouA),non:ML.list(p.nonA)},b={nom:p.b,oui:ML.list(p.ouB),non:ML.list(p.nonB)};return w==='g'?[a]:w==='e'?[b]:[a,b]};
-function likeCtx(){const l=eaters();if(!l.some(x=>x.oui.length||x.non.length))return'';
- let t='INGRÉDIENTS (listes écrites par les personnes qui mangent, à respecter avant tout le reste) :\n'+l.map(x=>`- ${x.nom} : aime ${x.oui.join(', ')||'non précisé'} ; N'AIME PAS ${x.non.join(', ')||'rien de noté'}`).join('\n')+'\n';
- if(l.length===1)return t+`Repas pour ${l[0].nom} seulement : n'utilise aucun ingrédient de sa liste « n'aime pas », même en petite quantité ou caché dans une sauce.\n`;
+const eaters=()=>{const p=PF(),w=who(),one=(nom,n,t)=>{const non=ML.list(n);return{nom,non,tol:ML.list(t).filter(x=>!ML.refused(x,non))}},a=one(p.a,p.nonA,p.tolA),b=one(p.b,p.nonB,p.tolB);return w==='g'?[a]:w==='e'?[b]:[a,b]};
+function likeCtx(){const l=eaters();if(!l.some(x=>x.non.length||x.tol.length))return'';
+ let t='INGRÉDIENTS (listes écrites par les personnes qui mangent, à respecter avant tout le reste) :\n'+l.map(x=>`- ${x.nom} : DÉTESTE ${x.non.join(', ')||'rien de noté'} ; TOLÈRE ${x.tol.join(', ')||'rien de noté'} ; aime tout le reste`).join('\n')+'\n';
+ if(l.some(x=>x.tol.length))t+='« Tolère » : possible de temps en temps, en petite quantité ; jamais l\'ingrédient principal du plat, et prends autre chose si tu as le choix.\n';
+ if(l.length===1)return t+`Repas pour ${l[0].nom} seulement : n'utilise aucun ingrédient de sa liste « déteste », même en petite quantité ou caché dans une sauce.\n`;
  const s=ML.shared(l[0].non,l[1].non);if(!s.commun.length)return t;
  t+=`REPAS À DEUX : le plat commun ne contient AUCUN de ces ingrédients : ${s.commun.join(', ')}.\n`;
- for(const [x,k,o] of [[l[0],s.partA,l[1]],[l[1],s.partB,l[0]]])if(k.length)t+=`${x.nom} peut manger ${k.join(', ')} (seulement ${o.nom} n'en veut pas) : quand un de ces ingrédients va bien avec le plat, propose-le À PART, dans l'assiette de ${x.nom} uniquement, ou une deuxième version simple du plat, sans que l'autre portion y touche. Ne prive pas ${x.nom} de ce qui est dans sa liste « aime ».\n`;
+ for(const [x,k,o] of [[l[0],s.partA,l[1]],[l[1],s.partB,l[0]]])if(k.length)t+=`${x.nom} peut manger ${k.join(', ')} (seulement ${o.nom} n'en veut pas) : quand un de ces ingrédients va bien avec le plat, propose-le À PART, dans l'assiette de ${x.nom} uniquement, ou une deuxième version simple du plat, sans que l'autre portion y touche. Ne prive pas ${x.nom} de ce que seul l'autre déteste.\n`;
  return t+`Mets ces ajouts dans « a_part » (ou « pour » = le prénom, dans un menu), jamais dans les ingrédients communs.\n`}
 const refusedBy=n=>eaters().filter(x=>ML.refused(n,x.non)).map(x=>x.nom);
 function renderTastes(){const t=ML.tastes(repas),n=NM(),l=(x,e)=>x.length?esc(x.slice(0,12).map(y=>y.titre+' ('+String(y.moy).replace('.',',')+')').join(' · '))+(x.length>12?` et ${x.length-12} autre(s)`:''):e;const el=$('tastes'),op=el.querySelector('details')?.open;
@@ -351,7 +353,7 @@ function renderDetail(scroll){
  const r=d.r,ing=Array.isArray(r.ingredients)?r.ingredients:[],et=Array.isArray(r.etapes)?r.etapes:[];
  const part=partOf(r),missing=[...ing,...part].filter(x=>x.stock==='non');
  let h=`<div class="recipe"><h3>${esc(r.titre||d.p.titre)}</h3><div class="note">${esc([r.portions,r.duree].filter(Boolean).join(' · '))}</div>
- <h4>Ingrédients</h4><ul>${ing.map(x=>`<li${x.stock==='non'?' class="no"':''}>${esc(x.quantite)} ${esc(x.nom)}${x.res?' (réservé petits-déj et goûters : à acheter en plus)':x.stock==='non'?' (à acheter)':x.stock==='verifier'?' (à vérifier)':''}${x.refus?` <b class="no">(${esc(x.refus)} n’aime pas : ne l’ajoute pas au plat commun)</b>`:''}</li>`).join('')}</ul>
+ <h4>Ingrédients</h4><ul>${ing.map(x=>`<li${x.stock==='non'?' class="no"':''}>${esc(x.quantite)} ${esc(x.nom)}${x.res?' (réservé petits-déj et goûters : à acheter en plus)':x.stock==='non'?' (à acheter)':x.stock==='verifier'?' (à vérifier)':''}${x.refus?` <b class="no">(${esc(x.refus)} déteste : ne l’ajoute pas au plat commun)</b>`:''}</li>`).join('')}</ul>
  ${part.length?`<h4>À part</h4><ul>${part.map(x=>`<li><b>Pour ${esc(x.pour)} :</b> ${esc(x.quantite)} ${esc(x.nom)}${x.stock==='non'?' (à acheter)':x.stock==='verifier'?' (à vérifier)':''}${x.comment?'. '+esc(x.comment):''}</li>`).join('')}</ul>`:''}
  <h4>Étapes</h4><ol>${et.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
  ${r.conseil_activite?`<div class="tip"><b>Avec ta journée :</b> ${esc(r.conseil_activite)}</div>`:''}
