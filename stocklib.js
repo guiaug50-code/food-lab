@@ -193,6 +193,47 @@
       f = LOW.find(([re, o]) => re.test(n) && o[a.u] != null);
     return a.v < (f ? f[1][a.u] : { g: 100, ml: 150, u: 2 }[a.u]) ? 'low' : 'ok';
   }
+  // Quantité utilisée, dans l'unité du stock : « 250 g », « 2 c. à soupe », « 3 œufs », « ½ », « 0 ». null = pas calculable.
+  function used(text, u) {
+    const t = String(text || '').toLowerCase().replace(/,/g, '.').replace(/½/g, '0.5').replace(/¼/g, '0.25').replace(/¾/g, '0.75').replace(/(\d+)\s*\/\s*(\d+)/g, (m, a, b) => (+b ? String(+a / +b) : m)).trim();
+    if (!t) return null;
+    const par = /\(\s*(\d+(?:\.\d+)?\s*(?:kg|g|litres?|l|cl|ml))\s*\)/.exec(t);
+    if (par && u !== 'u' && !/^\d+(\.\d+)?\s*(kg|g|l|cl|ml)/.test(t)) return used(par[1], u); // « 3 tomates (300 g) » : le total est entre parenthèses
+    if (t.includes('+')) return t.split('+').reduce((a, x) => { const v = used(x, u); return a == null || v == null ? null : a + v; }, 0);
+    if (/^(0|rien|aucune?)(?![\d.])/.test(t)) return 0;
+    const a = qty(t);
+    if (a && a.u === u) return a.v;
+    if (u === 'u') return a ? null : +(/^[≈~]?\s*(\d+(?:\.\d+)?)(?!\s*(?:kg|g|l|cl|ml|c\.|cuill|pinc|à|-|\d))/.exec(t) || [])[1] || null;
+    if (a && a.u !== 'u') return a.v; // g et ml comptés à égalité (crème, lait, sauce)
+    const s = /(\d+(?:\.\d+)?)\s*(?:c\.?\s*(?:à|a)\.?\s*|cuill[eè]res?\s*(?:à|a)\s*)(s|c)/.exec(t);
+    if (s) return +s[1] * (s[2] === 's' ? 15 : 5);
+    const w = /(\d+(?:\.\d+)?)\s*(kg|g|litres?|l|cl|ml)(?![a-zà-ÿ])/.exec(t),
+      z = w && one(w[1] + ' ' + w[2]);
+    return z ? z.v : null;
+  }
+  // Ce qu'il reste après usage : calcul exact si les unités vont ensemble, sinon null.
+  const qtyHasUnit = (q) => { const x = qty(q); return !!x && x.u !== 'u' && !/^\s*\d+\s*(?:[x×]|[a-zà-ÿœ]{3,})/i.test(q); };
+  function rest(s, text) {
+    const a = amount(s);
+    if (a) {
+      let v = used(text, a.u);
+      const k = +(/^\s*(\d+)/.exec(s.qty || '') || [])[1],
+        n = a.u !== 'u' && !qtyHasUnit(s.qty) && k ? used(text, 'u') : null;
+      if (v == null && n != null) v = (n * a.v) / k; // « 1 boîte » sur « 2 » boîtes de 120 g
+      if (v == null) return null;
+      if (!v) return { same: true };
+      const r = Math.max(0, Math.round((a.v - v) * 100) / 100);
+      return { qty: r ? fmt(r, a.u) : '', lvl: level(s.n, { v: r, u: a.u }) };
+    }
+    if (used(text, 'g') === 0) return { same: true };
+    const re = /^\s*(\d+(?:[.,]\d+)?|½)\s*([a-zà-ÿœ]{3,})\s*$/i,
+      x = re.exec(s.qty || ''),
+      y = re.exec(text || ''),
+      n = (m) => (m === '½' ? 0.5 : +m.replace(',', '.'));
+    if (!x || !y || norm(x[2]) !== norm(y[2])) return null; // « 3 boîtes » moins « 1 boîte »
+    const r = Math.max(0, n(x[1]) - n(y[1]));
+    return { qty: r ? String(r).replace('.', ',') + ' ' + (r < 2 ? x[2].replace(/s$/, '') : x[2]) : '', lvl: !r ? 'none' : r < 1 ? 'low' : 'ok' };
+  }
   // Une fois ouvert : nombre de jours conseillé au frais, prudent. L'emballage a toujours raison.
   const OPEN = [
     [/ (lait|jus|creme|kefir|lait de coco|creme de coco) /, 3, / (creme de marron|lait concentre|lait en poudre|creme dessert) /],
@@ -282,5 +323,5 @@
     return 'Autre';
   }
 
-  return { head, unbox, composed, score, isShape, amount, fmt, level, openDays, limit, norm, KEYS, keyOf, fits, isReserved, qty, itemState, lotState, daysTo, lotDue, shortage, DRIVE, driveRay };
+  return { head, unbox, composed, score, used, rest, isShape, amount, fmt, level, openDays, limit, norm, KEYS, keyOf, fits, isReserved, qty, itemState, lotState, daysTo, lotDue, shortage, DRIVE, driveRay };
 });
