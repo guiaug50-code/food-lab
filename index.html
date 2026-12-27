@@ -45,8 +45,6 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .alert.shop{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
 .alert.ready{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .fin{display:flex;align-items:center;justify-content:space-between;gap:8px}.fin .btn{min-height:44px;margin:0}
-#bcVid{width:100%;max-height:46vh;object-fit:cover;border-radius:14px;background:#000;margin-bottom:8px}
-.bcl{display:inline-flex;align-items:center;cursor:pointer}.bcs{display:flex;align-items:center;gap:8px}.bcs input{width:24px;height:24px;min-height:0}
 .nm small.no{color:var(--no)}
 .nm small.tip{color:var(--acc)}
 .alert.info{border-color:var(--line);background:var(--card)}
@@ -72,6 +70,17 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .recipe .tip{background:color-mix(in srgb,var(--acc) 14%,transparent);padding:10px 12px;border-radius:10px;margin-top:12px;font-size:15px}
 .recipe .no{color:var(--no)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.charge{margin:-4px 2px 12px;font-size:14px;color:var(--soft)}.charge b{color:var(--ink);font-weight:600}
+.rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}.rates label{font-size:13px;color:var(--soft);display:block;overflow-wrap:anywhere}.rates label select{margin-top:4px;color:var(--ink)}
+.pli{border:1px solid var(--line);border-radius:12px;margin-bottom:6px}.pli .ci{border:0;margin:0}.pli .rates{padding:0 10px 10px;margin:0}
+.chk{margin-top:10px}.chk p{margin:4px 0 0;font-size:15px}.chk p+p{margin-top:8px}.chk .v{color:var(--ok)}.chk .r{color:var(--warn)}.chk b{display:inline;margin:0}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}.spl{width:100%;min-height:60px!important;justify-content:space-between;margin-top:8px}.spl small{display:block;color:var(--soft);font-size:13px}.back{padding-left:0}
+.sp{background:var(--card);border-radius:14px;padding:6px 6px 6px 14px;margin-bottom:6px}.sph{display:flex;align-items:center;gap:8px;min-height:44px}.sp.on{padding-right:14px;padding-bottom:12px}.sph .btn{min-height:44px;border-color:var(--line);background:var(--bg)}
+.sp.on .lvls{margin-top:6px}.sp .lvls button{line-height:1.15}.sp .lvls button.l-na[aria-pressed=true]{background:var(--soft)}
+.spadd{grid-template-columns:minmax(0,1fr) auto!important}.spadd .btn{grid-column:auto!important}
+.mzf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-top:6px}.mzf label{font-size:12px;color:var(--soft);overflow-wrap:anywhere}.mzf input{margin-top:4px}
+.opn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opn input{display:inline-block;width:56px;padding:6px;text-align:center}
+.tl{margin:10px 0 0;font-size:15px}.tl b{display:block}.tl span{color:var(--soft)}
 .wait{color:var(--soft);padding:14px 0}
 .row{border:0;border-radius:14px;margin-bottom:8px;background:var(--card)}
 .rh{display:flex;align-items:center;gap:8px;padding:8px 10px}
@@ -149,6 +158,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 
 <section id="v-cuisiner" hidden>
  <div class="stat" id="stat"></div>
+ <p class="charge" id="charge" hidden></p>
  <div class="gen">
   <details id="opts"><summary><span id="ctx"></span><span class="mod">Modifier</span></summary>
    <label class="t">Séance du jour</label><div class="chipset" id="act"></div>
@@ -168,8 +178,8 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 </section>
 <section id="v-stock" hidden>
  <label class="btn acc scan" for="tkFile">Scanner un ticket de caisse</label><input id="tkFile" type="file" accept="image/*,application/pdf" multiple hidden>
- <button type="button" class="btn scan" id="bcGo" style="margin-top:8px">Scanner un code-barres</button><input id="bcFile" type="file" accept="image/*" capture="environment" hidden>
- <div id="bc" style="margin-top:12px"></div>
+ <a class="btn spl" href="#epices"><span><b>Mes épices</b><small id="spN"></small></span><span aria-hidden="true">›</span></a>
+ <a class="btn spl" href="#maison"><span><b>La maison</b><small id="mzN"></small></span><span aria-hidden="true">›</span></a>
  <details class="paste"><summary>Ou coller le mail d’une commande drive</summary><textarea id="tkTxt" placeholder="Colle ici le contenu du mail de confirmation"></textarea><div class="row2"><button type="button" class="btn" id="tkPaste">Lire la commande</button></div></details>
  <div id="tk"></div>
  <div class="bar"><input id="sq" type="search" placeholder="Chercher un produit…" aria-label="Chercher un produit"></div>
@@ -185,6 +195,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <button class="btn acc" id="cprep" style="width:100%;margin-top:12px">Préparer la liste</button>
   <p class="note">Je prévois des repas équilibrés et originaux à partir de ce que tu as, et je n’ajoute que ce qui manque pour les cuisiner, plus les courses de tes petits-déj et goûters programmés quand un lot est à préparer.</p>
  </div>
+ <div id="mzC"></div>
  <div id="cerr"></div>
  <div id="rout"></div>
  <div id="plan"></div>
@@ -193,10 +204,28 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
  <div class="bar"><button class="btn gh" id="ccopy">Copier la liste</button><button class="btn gh" id="cclear">Retirer les articles cochés</button></div>
 </section>
 <section id="v-prep" hidden></section>
+<section id="v-epices" hidden>
+ <a class="btn gh back" href="#stock">← Retour au stock</a>
+ <p class="note" style="margin-top:0">Dis-moi ce que tu as : je m’en sers pour chaque recette et chaque menu. Rien ne baisse tout seul, c’est toi qui changes l’état.</p>
+ <div id="spBuy"></div>
+ <div id="spList"></div>
+ <form class="add spadd" id="spAdd"><input id="spNew" placeholder="Autre épice ou condiment" aria-label="Autre épice ou condiment" maxlength="80" required><button class="btn">Ajouter</button></form>
+</section>
+<section id="v-maison" hidden>
+ <a class="btn gh back" href="#stock">← Retour au stock</a>
+ <p class="note" style="margin-top:0">Dis-moi une fois ce qu’il te reste : je baisse tout seul, jour après jour. Quand tu recomptes après deux semaines ou plus, je remplace la moyenne par votre vrai rythme.</p>
+ <div id="mzTop"></div>
+ <div id="mzMove"></div>
+ <div id="mzList"></div>
+ <form class="add spadd" id="mzAdd"><input id="mzNew" placeholder="Autre produit de la maison" aria-label="Autre produit de la maison" maxlength="80" required><button class="btn">Suivre</button></form>
+ <h2>Tu peux aussi suivre</h2>
+ <div id="mzMore"></div>
+</section>
 <section id="v-reglages" hidden>
  <div class="card"><h2>Mon planning sportif</h2><p class="note" style="margin-top:0">L’appli s’en sert toute seule pour adapter les quantités et l’organisation des repas. Une séance annulée, sautée ou rattrapée se signale d’un geste dans Cuisiner → Modifier.</p><div id="wplan"></div></div>
  <div class="card"><h2>Dates limites</h2><label class="note" for="dlcSel">Me prévenir dans l’appli</label><select id="dlcSel" style="margin-top:4px"><option value="2">2 jours avant</option><option value="3">3 jours avant</option><option value="5">5 jours avant</option><option value="7">7 jours avant</option></select><p class="note">Le congélateur n’est pas compté. L’alerte s’affiche quand tu ouvres Food Lab.</p></div>
  <div class="card"><h2>Prénoms et goûts</h2><p class="note" style="margin-top:0">Gardés seulement sur ce téléphone. L’IA les reçoit quand tu lui demandes des recettes.</p><div class="row2"><input id="pfA" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="30"><input id="pfB" placeholder="2e personne" aria-label="Prénom de la 2e personne" maxlength="30"></div><input id="pfS" placeholder="Ton sport" aria-label="Ton sport" maxlength="60" style="margin-top:8px"><textarea id="pfG" placeholder="Ce que chacun aime ou évite, allergies…" aria-label="Goûts et allergies" maxlength="2000" style="min-height:110px;margin-top:8px"></textarea><p class="note" id="pfN"></p><div class="row2"><button type="button" class="btn" id="pfSave">Enregistrer</button></div></div>
+ <div class="card"><h2>Ce que vous aimez</h2><p class="note" style="margin-top:0">Calculé sur ce téléphone avec toutes vos notes (aimé : 7 et plus, à éviter : 4 et moins). L’IA le reçoit pour les recettes et les menus.</p><div id="tastes"></div></div>
  <div class="card"><h2>Mes magasins</h2><p class="note" style="margin-top:0">Un magasin par ligne : « nom — ce qu’on y trouve ». Le premier est ton magasin principal. L’IA s’en sert pour te dire où acheter les articles rares ou moins chers.</p><textarea id="magTxt" style="min-height:190px"></textarea><div class="row2"><button type="button" class="btn" id="magSave">Enregistrer</button><button type="button" class="btn gh" id="magReset">Liste par défaut</button></div></div>
  <div class="card"><h2>Lien avec Sport et Sommeil</h2>
   <p class="note" style="margin-top:0">Food Lab lit tout seul tes séances (Athlete Performance) et ta nuit (Sleep Lab) à chaque ouverture : séance faite, sautée ou annulée, mauvaise nuit. Ce que tu changes à la main ici reste prioritaire.</p>
@@ -218,13 +247,15 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code (stock ou infos personnelles)</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer</button></div></div>
- <p class="note">Food Lab v2.1 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v2.3 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>
 <script src="mailbox.js"></script>
 <script src="foodbus.js"></script>
 <script src="stocklib.js"></script>
+<script src="menulib.js"></script>
+<script src="maisonlib.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
