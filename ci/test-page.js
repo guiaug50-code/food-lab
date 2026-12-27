@@ -11,7 +11,6 @@ const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/json', '.png': 'image/png' };
 const item = (id, n, zone, lvl, qty = '', x = {}) => ({ id, n, zone, lvl, qty, d: '', p: false, note: '', upd: '2027-01-01T00:00:00Z', ...x });
 const day = (k) => { const d = new Date(); d.setDate(d.getDate() + k); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const EAN = '3017620422003';
 let n = 0;
 (async () => {
   const srv = http.createServer((q, r) => {
@@ -31,9 +30,6 @@ let n = 0;
       if (/^(data|blob):/.test(u)) return r.continue();
       outside.push({ u, body: r.request().postData(), h: r.request().headers() });
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
-      if (u.includes('openfoodfacts')) return r.fulfill({ headers: cors, json: u.includes(EAN) ? { status: 1, product: { product_name_fr: 'Compote test', quantity: '400 g', categories_tags: ['en:canned-foods'] } } : { status: 0 } });
-      if (u.includes('openproductsfacts')) return r.fulfill({ headers: cors, json: u.includes('4006381333931') ? { status: 1, product: { product_name_fr: 'Éponges test', quantity: '3 éponges' } } : { status: 0 } });
-      if (/open(beauty|petfood)facts/.test(u)) return r.fulfill({ status: 404, headers: cors, json: { status: 0 } });
       if (u.includes('api.anthropic.com')) {
         if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': '*' } });
         prompts.push(r.request().postData());
@@ -169,54 +165,6 @@ let n = 0;
       assert.ok((await read(p, 'courses')).some((c) => c.n === 'Crème fraîche'));
       await shot(p, '4-menu');
     });
-    await check('Code-barres au numéro : seul le numéro est envoyé, ajout, puis mémoire', async () => {
-      await go(p, 'stock');
-      await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error(), { name: 'NotAllowedError' }); }; });
-      await p.click('#bcGo'); await p.waitForSelector('text=Caméra refusée');
-      await p.fill('#bc-num', EAN); await p.click('#bcNum button');
-      await p.waitForSelector('#bcF');
-      assert.strictEqual(await p.inputValue('#bc-n'), 'Compote test');
-      await shot(p, '5-code-barres');
-      const o = outside.filter((x) => x.u.includes('openfoodfacts'));
-      assert.strictEqual(o.length, 1);
-      assert.ok(!o[0].body && !o[0].h.referer && !o[0].h.cookie);
-      await p.fill('#bc-d', day(20)); await p.click('#bcF .acc');
-      const s = (await read(p, 'stock')).find((x) => x.n === 'Compote test');
-      assert.deepStrictEqual([s.qty, s.zone, s.d, s.lvl], ['400 g', 'plac', day(20), 'ok']);
-      await p.fill('#bc-num', EAN); await p.click('#bcNum button'); await p.waitForSelector('text=Déjà connu');
-      assert.strictEqual(outside.filter((x) => x.u.includes('openfoodfacts')).length, 1);
-      await p.click('#bcF .acc');
-      const s2 = (await read(p, 'stock')).filter((x) => x.n === 'Compote test');
-      assert.strictEqual(s2.length, 1);
-      assert.strictEqual(s2[0].qty, '400 g + 400 g');
-      assert.ok((await wide(p)) <= 0);
-    });
-    await check('Code-barres sur photo, droite et tournée, sans envoyer l’image', async () => {
-      for (const rot of [0, 90]) {
-        const url = await p.evaluate(async ([code, rot]) => {
-          if (!window.ZXing) await new Promise((ok) => { const s = document.createElement('script'); s.src = 'vendor/zxing.min.js'; s.onload = ok; document.head.append(s); });
-          const L = '0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011'.split(' '), R = L.map((x) => [...x].map((b) => 1 - b).join('')), G = R.map((x) => [...x].reverse().join(''));
-          const P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][+code[0]];
-          const bits = '101' + [...code.slice(1, 7)].map((c, i) => (P[i] === 'L' ? L : G)[+c]).join('') + '01010' + [...code.slice(7)].map((c) => R[+c]).join('') + '101';
-          const c = document.createElement('canvas'), w = bits.length * 4 + 160, h = 400; c.width = rot ? h : w; c.height = rot ? w : h;
-          const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); if (rot) { x.translate(h, 0); x.rotate(Math.PI / 2); } x.fillStyle = '#000';
-          [...bits].forEach((b, i) => b === '1' && x.fillRect(80 + i * 4, 60, 4, 280)); return c.toDataURL('image/png');
-        }, [EAN, rot]);
-        const before = outside.length;
-        await p.setInputFiles('#bcFile', { name: 'p.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64') });
-        await p.waitForSelector('#bcF', { timeout: 15000 });
-        assert.match(await p.textContent('#bcF h2'), new RegExp(EAN));
-        assert.strictEqual(outside.length, before);
-        await p.click('#bcF [data-bc=stop]');
-      }
-    });
-    await check('Caméra : ouverte, puis coupée en changeant d’onglet', async () => {
-      const q = await open({ stock, planning: {} });
-      await go(q, 'stock'); await q.click('#bcGo');
-      await q.waitForFunction(() => { const v = document.querySelector('#bcVid'); if (v && v.videoWidth) window.tr = v.srcObject.getTracks()[0]; return !!window.tr; });
-      await go(q, 'courses');
-      assert.strictEqual(await q.evaluate(() => window.tr.readyState), 'ended');
-    });
     // ---------- v2.2 : données fictives (Alix et Sam)
     const profil = { a: 'Alix', b: 'Sam', sport: '', gouts: '', avis: {} };
     const last = () => JSON.parse(prompts.at(-1)).messages[0].content;
@@ -225,6 +173,7 @@ let n = 0;
     const p2 = await open({ stock: [...stock, ...spices], key, profil, planning: {}, repas: oldMeals });
     await check('Épices : celles du stock sont reconnues sans rien changer', async () => {
       await go(p2, 'stock');
+      assert.strictEqual(await p2.locator('#bcGo').count(), 0);
       assert.match(await p2.textContent('#spN'), /3 chez toi · 1 à racheter/);
       assert.ok(!(await p2.textContent('#slist')).includes('Paprika') && (await p2.textContent('#slist')).includes('Persil frais'));
       assert.deepStrictEqual(await read(p2, 'stock'), [...stock, ...spices]);
@@ -358,9 +307,9 @@ let n = 0;
       assert.match(await h.textContent('#stat'), /basket · 20 h 30/);
       assert.match(await h.textContent('#charge'), /Charge du jour : inconnue/);
     });
-    // ---------- v2.3 : la maison, produits ouverts, noms composés, remarques, codes inconnus
+    // ---------- v2.3 : la maison, produits ouverts, noms composés, remarques
     const J = 'Bocal de tomates au basilic et au vinaigre';
-    const p3 = await open({ key, planning: {}, stock: [item('coq', 'Coquillettes', 'plac', 'ok', '500 g'), item('bocal', J, 'plac', 'ok', '2', { note: '120 g égoutté' }), item('creme', 'Crème', 'frigo', 'ok', '20 cl', { d: day(20) }), item('lait', 'Lait', 'frigo', 'ok', '4 L'), item('sopalin', 'Essuie-tout', 'plac', 'ok', '4 rouleaux')], codes: {} });
+    const p3 = await open({ key, planning: {}, stock: [item('coq', 'Coquillettes', 'plac', 'ok', '500 g'), item('bocal', J, 'plac', 'ok', '2', { note: '120 g égoutté' }), item('creme', 'Crème', 'frigo', 'ok', '20 cl', { d: day(20) }), item('lait', 'Lait', 'frigo', 'ok', '4 L'), item('prov', 'Bocal sauce tomate provençale', 'plac', 'ok', '1'), item('sopalin', 'Essuie-tout', 'plac', 'ok', '4 rouleaux')] });
     await check('Maison : réglage, estimation, achat, produit déplacé du stock', async () => {
       await go(p3, 'stock'); await p3.click('a[href="#maison"]'); await p3.waitForSelector('#v-maison:not([hidden])');
       const row = (id) => `[data-mz=${id}]`;
@@ -382,7 +331,7 @@ let n = 0;
       await go(p3, 'reglages'); await p3.fill('#impTxt', JSON.stringify({ app: 'foodlab', maison: [{ id: 'lait', w: 2100 }, { id: 'cafe', w: 250 }] })); await p3.click('#impBtn');
       await p3.waitForSelector('#v-maison:not([hidden])');
       assert.match(await p3.textContent('[data-mz=lait]'), /4 L · encore 13 jours.*2,1 L par semaine \(réglé par toi\)/s);
-      assert.strictEqual((await read(p3, 'stock')).length, 4);
+      assert.strictEqual((await read(p3, 'stock')).length, 5);
       const back = day(-3);
       await p3.evaluate((d) => { const m = JSON.parse(localStorage.getItem('fl-maison')); m.find((x) => x.id === 'lait').last = d; localStorage.setItem('fl-maison', JSON.stringify(m)); }, back);
       await p3.reload(); await p3.reload();
@@ -407,41 +356,26 @@ let n = 0;
       assert.match(q, /Crème \(Frigo\)[^\n]*OUVERT le/);
       assert.match(await p3.textContent('.prop .miss'), /^Manque : Basilic, Vinaigre$/);
     });
-    await check('Code inconnu : bases sœurs, puis photo de l’emballage, puis reconnu sans réseau', async () => {
-      await go(p3, 'stock'); await p3.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error(), { name: 'NotAllowedError' }); }; });
-      await p3.click('#bcGo'); await p3.waitForSelector('text=Caméra refusée');
-      await p3.fill('#bc-num', '4006381333931'); await p3.click('#bcNum button'); await p3.waitForSelector('#bcF');
-      assert.strictEqual(await p3.inputValue('#bc-n'), 'Éponges test'); await p3.click('#bcF .acc');
-      assert.strictEqual((await read(p3, 'maison')).find((x) => x.id === 'eponges').b, 3);
-      await p3.fill('#bc-num', '96385074'); await p3.click('#bcNum button'); await p3.waitForSelector('text=Photographier l’emballage');
-      answer = { nom: 'Pois chiches', quantite: '400 g', remarque: '240 g égoutté', zone: 'plac', lisible: true };
-      await p3.setInputFiles('#pkFile', path.join(ROOT, 'icons/icon-192.png')); await p3.waitForSelector('text=Lu sur l’emballage');
-      await view(p3, '16-emballage', '#bc'); await p3.click('#bcF .acc');
-      const s = (await read(p3, 'stock')).find((x) => x.n === 'Pois chiches');
-      assert.deepStrictEqual([s.qty, s.note], ['400 g', '240 g égoutté']);
-      const n0 = outside.length; await p3.fill('#bc-num', '96385074'); await p3.click('#bcNum button'); await p3.waitForSelector('text=Déjà connu');
-      assert.strictEqual(outside.length, n0); await p3.click('#bcF [data-bc=stop]');
-    });
     await check('Ticket : la maison séparée de la nourriture', async () => {
-      answer = { magasin: 'Test', type: 'ticket', retrait: '', articles: [{ ticket: 'PQ', nom: 'Papier toilette', quantite: '2 x 12 rouleaux', zone: 'plac', stock_id: '', alimentaire: false, conservation_jours: 0 }, { ticket: 'RIZ', nom: 'Riz', quantite: '1 kg', zone: 'plac', stock_id: '', alimentaire: true, conservation_jours: 0 }] };
-      await p3.click('details.paste summary >> nth=0'); await p3.fill('#tkTxt', 'Papier toilette et riz, commande de test'); await p3.click('#tkPaste'); await p3.waitForSelector('#tkOk');
+      answer = { magasin: 'Test', type: 'ticket', retrait: '', articles: [{ ticket: 'PQ', nom: 'Papier toilette', quantite: '2 x 12 rouleaux', zone: 'plac', stock_id: '', alimentaire: false, conservation_jours: 0 }, { ticket: 'SCE', nom: 'Sauce tomate basilic', quantite: '1 bocal', zone: 'plac', stock_id: '', alimentaire: true, conservation_jours: 0 }, { ticket: 'RIZ', nom: 'Riz', quantite: '1 kg', zone: 'plac', stock_id: '', alimentaire: true, conservation_jours: 0 }] };
+      await go(p3, 'stock'); await p3.click('details.paste summary >> nth=0'); await p3.fill('#tkTxt', 'Papier toilette et riz, commande de test'); await p3.click('#tkPaste'); await p3.waitForSelector('#tkOk');
       assert.match(await p3.textContent('#tk'), /La maison · Papier toilette/); await p3.click('#tkOk');
       assert.ok(!(await read(p3, 'stock')).some((s) => s.n === 'Papier toilette') && (await read(p3, 'stock')).some((s) => s.n === 'Riz'));
+      assert.deepStrictEqual((await read(p3, 'stock')).filter((s) => /sauce/i.test(s.n)).map((s) => [s.n, s.qty]), [['Bocal sauce tomate provençale', '1'], ['Sauce tomate basilic', '1 bocal']]);
       assert.strictEqual((await read(p3, 'maison')).find((x) => x.id === 'pq').add, 36);
     });
-    await check('Sauvegarde : maison, codes et produits ouverts retrouvés', async () => {
+    await check('Sauvegarde : maison et produits ouverts retrouvés', async () => {
       await p3.evaluate(() => { navigator.clipboard.writeText = async () => { throw Error(); }; });
       await go(p3, 'reglages'); await p3.click('#expBtn');
       const code = await p3.inputValue('#impTxt'), q = await open({ planning: {} });
       await go(q, 'reglages'); await q.fill('#impTxt', code); await q.click('#impBtn');
-      assert.deepStrictEqual(await read(q, 'codes'), await read(p3, 'codes'));
       const by = (l) => Object.fromEntries(l.map((x) => [x.id, [x.w, x.b, x.add, x.pack]]));
       assert.deepStrictEqual(by(await read(q, 'maison')), by(await read(p3, 'maison')));
       assert.strictEqual((await read(q, 'stock')).find((x) => x.id === 'creme').o, day(0));
     });
     await check('Aucune erreur de page, aucun autre site contacté', () => {
       assert.deepStrictEqual(errors, []);
-      assert.ok(outside.every((x) => /open(food|products|beauty|petfood)facts\.org|api\.anthropic\.com|api\.github\.com/.test(x.u)));
+      assert.ok(outside.every((x) => /api\.anthropic\.com|api\.github\.com/.test(x.u)));
     });
     console.log('\n' + n + ' contrôles réussis.');
   } finally { await browser.close(); srv.close(); }
