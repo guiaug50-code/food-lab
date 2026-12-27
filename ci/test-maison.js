@@ -75,4 +75,18 @@ check('Niveau et produit ouvert', () => {
   assert.strictEqual(S.limit({ n: 'Riz', zone: 'plac', d: '', o: '2027-01-01', od: 30 }), '2027-01-31');
   assert.strictEqual(S.openDays('Pain au lait'), null);
 });
+check('Quantité réellement utilisée : calcul exact, ou rien d’inventé', () => {
+  const u = (t, k) => S.used(t, k);
+  assert.deepStrictEqual([u('250 g', 'g'), u('2 c. à soupe', 'ml'), u('1 c. à café', 'g'), u('3 œufs', 'u'), u('½ oignon', 'u'), u('0', 'g'), u('rien', 'u'), u('20 cl', 'g'), u('3 tomates (300 g)', 'g'), u('200 g + 50 g', 'g')], [250, 30, 5, 3, 0.5, 0, 0, 200, 300, 250]);
+  for (const [t, k] of [['au goût', 'g'], ['300 g', 'u'], ['1 gousse', 'g'], ['', 'g']]) assert.strictEqual(u(t, k), null, t);
+  const r = (n, qty, t, note = '') => S.rest({ n, qty, note }, t);
+  assert.deepStrictEqual(r('Riz', '1 kg', '250 g'), { qty: '750 g', lvl: 'ok' });
+  assert.deepStrictEqual(r('Riz', '100 g', '250 g'), { qty: '', lvl: 'none' });
+  assert.deepStrictEqual(r('Pois chiches', '2', '1 boîte', '120 g égoutté'), { qty: '120 g', lvl: 'ok' });
+  assert.deepStrictEqual(r('Pois chiches', '2 boîtes de 120 g', '1 boîte'), { qty: '120 g', lvl: 'ok' });
+  assert.deepStrictEqual(r('Thon', '3 boîtes', '1 boîte'), { qty: '2 boîtes', lvl: 'ok' });
+  assert.deepStrictEqual(r('Riz', '', '0'), { same: true });
+  assert.strictEqual(r('Riz', '', '250 g'), null);
+  assert.strictEqual(r('Riz', '1 kg', '1 sachet'), null);
+});
 console.log('\n' + n + ' contrôles réussis.');
