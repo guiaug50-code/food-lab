@@ -1,5 +1,5 @@
 'use strict';
-// Food Lab 2.0 : règles de stock sans réseau (réserves petits-déj et goûters, séance, menu, rayons, codes-barres).
+// Food Lab 2.0 : règles de stock sans réseau (réserves petits-déj et goûters, séance, menu, rayons).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.StockLib = factory();
@@ -20,8 +20,15 @@
 
   // Nom principal d'un produit : « Bocal de tomates au basilic et au vinaigre » → « tomates ».
   // Ce qui suit « au, à la, avec… » parfume le produit : ce n'est ni du basilic ni du vinaigre.
-  const unbox = (s) => String(s).trim().replace(/^(bocal|bocaux|bo[iî]tes?|pots?|sachets?|paquets?|briques?|bouteilles?|conserves?|plaquettes?|tubes?|barquettes?)\s+(de\s+|d['’]\s*)/i, '');
-  const head = (s) => unbox(s).split(/\s+(?:aux?|[àa] la|[àa] l['’]|avec|sans|go[uû]t|saveur|parfum)(?=\s|[a-zà-ÿœ])/i)[0].trim() || unbox(s);
+  const BOX = "(bocale?s?|bocaux|bo[iî]tes?|pots?|sachets?|paquets?|briques?|bouteilles?|conserves?|plaquettes?|tubes?|barquettes?)";
+  const unbox = (s) => String(s).trim().replace(new RegExp('^' + BOX + "\\s+(de\\s+|d['’]\\s*|(?!(aux?|[àa])\\s))", 'i'), '');
+  // Sans « au » non plus, le parfum ne compte pas : « sauce tomate basilic » → « sauce tomate ».
+  const DISH = /^(sauces? tomates?|pestos?|soupes?|velout[ée]s?|chips|yaourts?|houmous|tartinades?|vinaigrettes?|compotes?)(?=\s)/i;
+  const head = (s) => {
+    const h = unbox(s).split(/\s+(?:aux?|[àa] la|[àa] l['’]|avec|sans|go[uû]t|saveur|parfum)(?=\s|[a-zà-ÿœ])/i)[0].trim() || unbox(s);
+    const m = DISH.exec(h);
+    return m ? m[0] : h;
+  };
   const composed = (name, asked) => norm(head(name)) !== norm(unbox(name)) && norm(unbox(name)) !== norm(unbox(asked));
   // Deux produits qui partagent un mot sans être la même chose (lait / lait de coco, pomme / pomme de terre).
   const OTHER = Object.entries({
@@ -49,6 +56,10 @@
       x = norm(stockName);
     if (!k || !x) return 0;
     if (x === k || norm(unbox(stockName)) === norm(unbox(asked))) return 1000;
+    // Deux parfums différents = deux produits (sauce tomate provençale / sauce tomate basilic).
+    const ku = norm(unbox(asked)),
+      xu = norm(unbox(stockName));
+    if (norm(head(asked)) !== ku && norm(head(stockName)) !== xu && !has(ku, xu) && !has(xu, ku)) return 0;
     let best = 0;
     const kh = norm(head(asked)),
       xh = norm(head(stockName));
@@ -196,7 +207,7 @@
     const n = ' ' + norm(head(name)) + ' ';
     const f = OPEN.find(([re, , no]) => re.test(n) && !(no && no.test(n)));
     if (f) return f[1];
-    return /^(bocal|bocaux|bo[iî]tes?|conserves?)\s/i.test(String(name).trim()) ? 3 : null;
+    return /^(bocale?s?|bocaux|bo[iî]tes?|conserves?)\s/i.test(String(name).trim()) ? 3 : null;
   }
   // Date à respecter : la plus proche entre la date écrite et « ouvert le » + jours conseillés.
   function limit(s) {
@@ -271,37 +282,5 @@
     return 'Autre';
   }
 
-  // Code-barres alimentaire : EAN-13, EAN-8 ou UPC-A avec chiffre de contrôle juste.
-  function barcode(x) {
-    let c = String(x || '').replace(/\D/g, '');
-    if (c.length === 12) c = '0' + c;
-    if (c.length !== 13 && c.length !== 8) return null;
-    const d = [...c].map(Number),
-      last = d.pop();
-    const sum = d.reverse().reduce((a, v, i) => a + v * (i % 2 ? 1 : 3), 0);
-    return (10 - (sum % 10)) % 10 === last ? c : null;
-  }
-  // Seule donnée envoyée : le numéro du code-barres, à la base publique Open Food Facts.
-  const FIELDS = 'product_name_fr,product_name,generic_name_fr,quantity,categories_tags';
-  const productUrl = (code) => 'https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=' + FIELDS;
-  // Bases sœurs, interrogées seulement si la base alimentaire ne connaît pas le code : maison, hygiène, animaux.
-  const otherUrls = (code) => ['openproductsfacts', 'openbeautyfacts', 'openpetfoodfacts'].map((h) => 'https://world.' + h + '.org/api/v2/product/' + code + '.json?fields=' + FIELDS);
-  function product(json) {
-    const p = json && json.status !== 0 && json.product;
-    if (!p) return null;
-    const n = String(p.product_name_fr || p.product_name || p.generic_name_fr || '').trim().slice(0, 80);
-    if (!n) return null;
-    const cat = (Array.isArray(p.categories_tags) ? p.categories_tags : []).join(' ');
-    const zone = /frozen/.test(cat)
-      ? 'congel'
-      : /canned|dried|legumes-seeds/.test(cat)
-        ? 'plac'
-        : /fresh-(fruits|vegetables)/.test(cat)
-          ? 'fl'
-          : /dairies|yogurts|cheeses|meats|fishes|fresh|eggs|butters/.test(cat)
-            ? 'frigo'
-            : 'plac';
-    return { n, qty: String(p.quantity || '').trim().slice(0, 60), zone };
-  }
-  return { head, unbox, composed, score, isShape, amount, fmt, level, openDays, limit, otherUrls, norm, KEYS, keyOf, fits, isReserved, qty, itemState, lotState, daysTo, lotDue, shortage, DRIVE, driveRay, barcode, productUrl, product };
+  return { head, unbox, composed, score, isShape, amount, fmt, level, openDays, limit, norm, KEYS, keyOf, fits, isReserved, qty, itemState, lotState, daysTo, lotDue, shortage, DRIVE, driveRay };
 });

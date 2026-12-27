@@ -45,8 +45,6 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 .alert.shop{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
 .alert.ready{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .fin{display:flex;align-items:center;justify-content:space-between;gap:8px}.fin .btn{min-height:44px;margin:0}
-#bcVid{width:100%;max-height:46vh;object-fit:cover;border-radius:14px;background:#000;margin-bottom:8px}
-.bcl{display:inline-flex;align-items:center;cursor:pointer}.bcs{display:flex;align-items:center;gap:8px}.bcs input{width:24px;height:24px;min-height:0}
 .nm small.no{color:var(--no)}
 .nm small.tip{color:var(--acc)}
 .alert.info{border-color:var(--line);background:var(--card)}
@@ -79,6 +77,7 @@ h2 small{font-size:14px;color:var(--soft);font-weight:400}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}.spl{width:100%;min-height:60px!important;justify-content:space-between;margin-top:8px}.spl small{display:block;color:var(--soft);font-size:13px}.back{padding-left:0}
 .sp{background:var(--card);border-radius:14px;padding:6px 6px 6px 14px;margin-bottom:6px}.sph{display:flex;align-items:center;gap:8px;min-height:44px}.sp.on{padding-right:14px;padding-bottom:12px}.sph .btn{min-height:44px;border-color:var(--line);background:var(--bg)}
 .sp.on .lvls{margin-top:6px}.sp .lvls button{line-height:1.15}.sp .lvls button.l-na[aria-pressed=true]{background:var(--soft)}
+.spq{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--soft)}.spq input{flex:1}
 .spadd{grid-template-columns:minmax(0,1fr) auto!important}.spadd .btn{grid-column:auto!important}
 .mzf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-top:6px}.mzf label{font-size:12px;color:var(--soft);overflow-wrap:anywhere}.mzf input{margin-top:4px}
 .opn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opn input{display:inline-block;width:56px;padding:6px;text-align:center}
@@ -180,11 +179,8 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 </section>
 <section id="v-stock" hidden>
  <label class="btn acc scan" for="tkFile">Scanner un ticket de caisse</label><input id="tkFile" type="file" accept="image/*,application/pdf" multiple hidden>
- <button type="button" class="btn scan" id="bcGo" style="margin-top:8px">Scanner un code-barres</button><input id="bcFile" type="file" accept="image/*" capture="environment" hidden>
  <a class="btn spl" href="#epices"><span><b>Mes épices</b><small id="spN"></small></span><span aria-hidden="true">›</span></a>
  <a class="btn spl" href="#maison"><span><b>La maison</b><small id="mzN"></small></span><span aria-hidden="true">›</span></a>
- <input id="pkFile" type="file" accept="image/*" capture="environment" hidden>
- <div id="bc" style="margin-top:12px"></div>
  <details class="paste"><summary>Ou coller le mail d’une commande drive</summary><textarea id="tkTxt" placeholder="Colle ici le contenu du mail de confirmation"></textarea><div class="row2"><button type="button" class="btn" id="tkPaste">Lire la commande</button></div></details>
  <div id="tk"></div>
  <div class="bar"><input id="sq" type="search" placeholder="Chercher un produit…" aria-label="Chercher un produit"></div>
@@ -211,7 +207,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 <section id="v-prep" hidden></section>
 <section id="v-epices" hidden>
  <a class="btn gh back" href="#stock">← Retour au stock</a>
- <p class="note" style="margin-top:0">Dis-moi ce que tu as : je m’en sers pour chaque recette et chaque menu. Rien ne baisse tout seul, c’est toi qui changes l’état.</p>
+ <p class="note" style="margin-top:0">Dis-moi ce que tu as : je m’en sers pour chaque recette et chaque menu. Tu peux écrire la quantité. Rien ne baisse tout seul, c’est toi qui changes l’état.</p>
  <div id="spBuy"></div>
  <div id="spList"></div>
  <form class="add spadd" id="spAdd"><input id="spNew" placeholder="Autre épice ou condiment" aria-label="Autre épice ou condiment" maxlength="80" required><button class="btn">Ajouter</button></form>

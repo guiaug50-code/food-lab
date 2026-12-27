@@ -62,19 +62,6 @@ check('Rayons du drive', () => {
   assert.strictEqual(L.driveRay('Truc', undefined), 'Autre');
   for (const k of Object.values(t)) assert.ok(L.DRIVE.includes(k));
 });
-check('Code-barres : chiffre de contrôle', () => {
-  assert.strictEqual(L.barcode('3017620422003'), '3017620422003');
-  assert.strictEqual(L.barcode('036000291452'), '0036000291452');
-  assert.strictEqual(L.barcode('96385074'), '96385074');
-  for (const x of ['3017620422004', '123', '', null]) assert.strictEqual(L.barcode(x), null);
-});
-check('Fiche produit : nom, quantité, zone, et seul le numéro dans l’adresse', () => {
-  assert.deepStrictEqual(L.product({ status: 1, product: { product_name_fr: 'Skyr nature', quantity: '450 g', categories_tags: ['en:dairies'] } }), { n: 'Skyr nature', qty: '450 g', zone: 'frigo' });
-  assert.strictEqual(L.product({ product: { product_name: 'Petits pois', categories_tags: ['en:frozen-vegetables'] } }).zone, 'congel');
-  assert.strictEqual(L.product({ status: 0 }), null);
-  assert.strictEqual(L.product(null), null);
-  assert.match(L.productUrl('3017620422003'), /^https:\/\/world\.openfoodfacts\.org\/api\/v2\/product\/3017620422003\.json\?fields=[a-z_,]+$/);
-});
 // ---------- v2.2 : goûts, épices, contrôle du menu
 check('Goûts : par personne, sur tous les plats, moyenne si noté plusieurs fois', () => {
   const r = [...Array(60)].map((_, i) => ({ titre: 'Plat ' + (i + 10), note: null }));

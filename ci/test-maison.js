@@ -48,6 +48,13 @@ check('Nom composé : un seul produit', () => {
   assert.ok(S.composed(J, 'Tomates') && !S.composed(J, 'Tomates au basilic et au vinaigre') && !S.composed('Riz', 'Riz'));
   assert.ok(!S.score('Yaourt à la vanille', 'Vanille') && !S.score('Tarte aux pommes', 'Pommes'));
 });
+check('Bocaux de sauce : provençale et basilic restent deux produits', () => {
+  const P = 'Bocale sauce tomate provençale', B = 'Bocal sauce tomate basilic';
+  for (const x of [P, B]) assert.ok(S.score(x, 'Sauce tomate') && S.composed(x, 'Sauce tomate') && !S.score(x, 'Basilic') && !ML.isSpice({ n: x, zone: 'plac' }) && S.openDays(x) === 3, x);
+  assert.ok(!S.score(P, B) && !S.score(B, P) && !S.score(P, 'Herbes de Provence') && !S.score(J, 'Sauce tomate basilic'));
+  assert.strictEqual(S.score(B, 'Sauce tomate basilic'), 1000);
+  assert.strictEqual(S.unbox('Pot au feu'), 'Pot au feu');
+});
 check('Pâtes par sorte, et faux amis séparés', () => {
   for (const x of ['Coquillettes', 'Capellini', 'Penne', 'Pâtes complètes']) assert.ok(S.score(x, 'Pâtes'), x);
   assert.ok(S.score('Pâtes', 'Spaghetti') && !S.score('Coquillettes', 'Spaghetti'));
