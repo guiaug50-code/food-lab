@@ -254,7 +254,7 @@ let n = 0;
       await q.click('#go'); await q.waitForSelector('.prop');
       answer = { titre: 'Riz au poulet', portions: '2', duree: '20 min', ingredients: [ing('Riz', '250 g'), ing('Poulet', '300 g'), ing('Œufs', '2'), ing('Crème', '10 cl')], etapes: ['Cuire.'], conseil_activite: '', astuce: '', conservation: '' };
       await q.click('.prop'); await q.click('[data-r=cook]'); await q.waitForSelector('#detail .use');
-      assert.match(await q.textContent('#detail .use'), /Riz.*prévu : 250 g · en stock : 1 kg.*Il restera 750 g/s);
+      assert.match(await q.textContent('#detail .use'), /Riz.*prévu : 250 g · stock : 1 kg.*Il restera 750 g/s);
       const n0 = prompts.length;
       await q.fill('#us-0', '180 g'); assert.match(await q.textContent('[data-ul="0"]'), /Il restera 820 g/);
       await q.click('[data-u0="2"]');
