@@ -136,6 +136,67 @@ const night = (date, payload, revision = 1) => ({
     assert.strictEqual(F.sleepRule({ bad: false }), '');
     assert.strictEqual(F.lastNight(file, '2026-12-25'), null);
   });
+  const fd = (date, x = {}) => ({ date, time: '20:30', act: 'basket', kind: 'Collectif', state: 'planned', minutes: 90, rpe: 6, load: 540, ...x });
+  const withFood = (days, pauses = [], records = sport.records) => ({ ...sport, records, food: { v: 1, pauses, days } });
+  await check('Bloc « food » prioritaire ; absent ou autre version : records comme avant', () => {
+    assert.deepStrictEqual(F.sportDays(withFood([fd('2026-12-22')], [], []), TODAY, PLAN), { '2026-12-22': { st: 'prevu', act: 'basket', h: '20:30' } });
+    const before = F.sportDays(sport, TODAY, PLAN);
+    for (const food of [null, 'x', { v: 2, days: [] }, { v: 1 }]) assert.deepStrictEqual(F.sportDays({ ...sport, food }, TODAY, PLAN), before);
+    assert.strictEqual(F.sportDays(withFood([]), TODAY, PLAN)['2026-12-22'].st, 'annule'); // annulation toujours lue
+  });
+  await check('Séance sans heure : jamais midi, dans les deux formats', () => {
+    assert.strictEqual(F.sportDays(withFood([fd(TODAY, { time: null, act: 'perso' })], [], []), TODAY, PLAN)[TODAY].h, '');
+    const r = [sess('h', TODAY + 'T12:00:00+01:00', 'planned', 'strength', { uncertainty: 'time_unknown' })];
+    assert.strictEqual(F.sportDays({ ...sport, records: r }, TODAY, PLAN)[TODAY].h, '');
+  });
+  await check('Pause basket : pas de basket supposé, séance faite, perso et saisie à la main gardés', () => {
+    const p = [{ start: '2026-12-20', end: '2027-01-03' }];
+    const f = withFood([fd('2026-12-22'), fd('2026-12-23', { act: 'perso' }), fd('2026-12-20', { act: 'basket', state: 'actual' })], p, []);
+    const d = F.sportDays(f, TODAY, PLAN);
+    assert.strictEqual(d['2026-12-22'], undefined);
+    assert.strictEqual(d['2026-12-23'].act, 'perso');
+    assert.strictEqual(d['2026-12-20'].st, 'fait');
+    assert.ok(F.inPause(p, '2027-01-03') && !F.inPause(p, '2027-01-04') && !F.inPause(undefined, TODAY));
+    const hand = { '2026-12-22': { st: 'rattrapage', act: 'basket', h: '19:00' } };
+    assert.deepStrictEqual(F.applySport(hand, PLAN, f, TODAY, 'T').days['2026-12-22'], hand['2026-12-22']);
+  });
+  await check('Données douteuses écartées sans casser', () => {
+    const bad = [null, 3, fd('2026-13-40'), fd('2026-12-22', { act: 'danse' }), fd('2026-12-22', { state: 'x' }), fd('2027-03-01'), fd('2026-12-22', { act: 'perso', kind: 'Récupération' })];
+    const i = F.sportInfo(withFood(bad, [null, { start: 'x', end: 'y' }, { start: '2026-12-30', end: '2026-12-01' }], []), TODAY);
+    assert.deepStrictEqual(i, { src: 'food', pauses: [], days: {} });
+    const j = F.sportInfo(withFood([fd(TODAY, { time: '25:99', minutes: '90', rpe: 99, load: -5 })], [], []), TODAY).days[TODAY];
+    assert.deepStrictEqual([j.min, j.load, j.inc], [null, 0, 1]);
+    assert.strictEqual(F.sportInfo({ source_app: 'autre', food: { v: 1, days: [] } }, TODAY), null);
+  });
+  await check('Charge : durée × difficulté, mots simples, inconnue jamais inventée', () => {
+    const l = (x) => F.dayLoad('basket', F.sportInfo(withFood([fd(TODAY, x)], [], []), TODAY).days[TODAY]);
+    assert.deepStrictEqual([l({}).lvl, l({}).min, l({}).plan], ['grosse', 90, true]);
+    assert.strictEqual(l({ rpe: 4, load: 360 }).lvl, 'moyenne');
+    assert.strictEqual(l({ minutes: 30, rpe: 4, load: 120 }).lvl, 'légère');
+    assert.strictEqual(l({ rpe: null, load: null }).lvl, 'inconnue');
+    assert.strictEqual(F.dayLoad('repos', null).lvl, 'repos');
+    assert.strictEqual(F.dayLoad('basket', null).lvl, 'inconnue');
+    const old = F.sportInfo(sport, TODAY); // ancienne appli Sport : charge tirée de records
+    assert.strictEqual(old.days['2026-12-15'].load, 540);
+    assert.strictEqual(old.days['2026-12-18'], undefined); // prévue mais pas faite
+  });
+  await check('7 jours et consigne : qualitative, sans calories', () => {
+    const g = { lvl: 'grosse', load: 540, min: 90 }, u = { lvl: 'inconnue', load: 0, min: null }, r = { lvl: 'repos', load: 0, min: null };
+    assert.strictEqual(F.weekLoad([r, r]).lvl, 'repos');
+    assert.strictEqual(F.weekLoad([u, r]).lvl, 'inconnue');
+    assert.deepStrictEqual(F.weekLoad([g, g, u]), { lvl: 'moyenne', n: 3, part: true });
+    assert.strictEqual(F.weekLoad([g, g, g, g]).lvl, 'grosse');
+    const t = F.loadRule(g, F.weekLoad([g, u]), r);
+    assert.match(t, /aujourd'hui grosse \(90 min\).*au moins légère.*riche en féculents/);
+    assert.match(F.loadRule(r, F.weekLoad([r]), r), /repos.*plus léger/);
+    assert.match(F.loadRule(u, F.weekLoad([u]), r), /inconnue.*ne l’invente pas/);
+    assert.ok(!/calorie|kcal/i.test(t));
+  });
+  await check('Perso fait le matin, basket prévu le soir : le soir compte encore', () => {
+    const f = withFood([fd(TODAY, { act: 'perso', state: 'actual', time: '10:00', minutes: 30, rpe: 4, load: 120 }), fd(TODAY)], [], []);
+    assert.deepStrictEqual(F.sportDays(f, TODAY, PLAN)[TODAY], { st: 'rattrapage', act: 'basket', h: '20:30' });
+    assert.strictEqual(F.sportInfo(f, TODAY).days[TODAY].load, 660);
+  });
   console.log('\n' + n + ' contrôles réussis.');
 })().catch((e) => {
   console.error('ÉCHEC', e);

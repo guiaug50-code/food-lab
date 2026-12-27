@@ -63,6 +63,7 @@
   };
   const fits = (key, stockName) => {
     const n = norm(stockName);
+    if (key.k === 'gingembre' && / (moulu|poudre) /.test(' ' + n + ' ')) return false; // l'épice ne remplace pas le frais
     return key.words.some((w) => (w[0] === '=' ? n === w.slice(1) : has(n, w)));
   };
   const RANK = { ok: 3, low: 2, unk: 1, none: 0 };
