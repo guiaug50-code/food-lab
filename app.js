@@ -726,11 +726,11 @@ const semDue=()=>KS.filter(k=>SL.lotDue(left(k),toSess()));
 const semMiss=k=>(WK[k].next?WK[k].next.ing:[]).filter(g=>!BASICS.includes(norm(g.n))&&FL.decide(g.n,[g.q],findStock(g.n),!!ML.spiceId(g.n)).st==='buy'&&!onList(g.n));
 const lotName=k=>left(k)?WK[k].lot.titre:'';
 function routCtx(){const none=KS.filter(k=>!left(k)).map(k=>SEM[k].un);return `PETITS-DÉJ ET GOÛTERS PRÉPARÉS D'AVANCE CHAQUE SEMAINE (ne pas les remplacer) : ${KS.map(k=>`${SEM[k].un} = ${lotName(k)?lotName(k)+' ('+left(k)+' jours prêts)':'rien de prêt'}`).join(' ; ')}. Les ingrédients réservés à la prochaine préparation sont signalés dans le stock.\n${none.length?`Un ${none.join(' ou ')} demandé doit être rapide (moins de 10 min) : glucides, protéines et fruit.\n`:''}`}
-// ---------- ROUTINE FIXE : liste 2 jours avant, courses le même jour chaque semaine, préparation le jour de la séance.
+// ---------- ROUTINE FIXE : liste la veille, courses le même jour chaque semaine, préparation le jour de la séance.
 const shopDay=()=>{const n=S.load('coursesJour',6);return Number.isInteger(n)&&n>=0&&n<7?n:6};
-const toShop=()=>SL.daysTo(shopDay(),new Date().getDay()),inShop=()=>toShop()<=2;
+const toShop=()=>SL.daysTo(shopDay(),new Date().getDay()),inShop=()=>toShop()<=1;
 const shopTxt=()=>{const d=toShop();return d===0?'aujourd’hui':d===1?'demain':DAYN[shopDay()]};
-const listDone=()=>S.load('listeLe','')>=dkey(shift(toShop()-2));
+const listDone=()=>S.load('listeLe','')>=dkey(shift(toShop()-1));
 const semTodo=()=>semDue().filter(k=>!WK[k].next);
 function weekCard(){if(!inShop())return'';const todo=semTodo(),done=listDone(),n=courses.filter(c=>!c.done).length,ver=stock.filter(s=>s.lvl==='unk'&&!ML.isSpice(s)).length,st=(ok,t)=>`<li${ok?' class="ok"':''}>${ok?'✓ ':''}${t}</li>`;
  if(done&&!todo.length)return n?`<div class="alert ready"><b>Courses ${esc(shopTxt())} : liste prête</b>${n} article${n>1?'s':''} à acheter.<br><button type="button" class="btn" data-go="prep">Voir ma liste</button></div>`:'';

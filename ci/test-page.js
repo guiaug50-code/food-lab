@@ -529,15 +529,15 @@ let n = 0;
       assert.match(last(), /RESTES DÉJÀ CUISINÉS[^\n]*\n- Reste : Poulet au riz et brocoli/); assert.match(last(), /au moins une recette doit réutiliser/); assert.strictEqual(await p5.locator('.prop .miss').count(), 0);
       await go(p5, 'stock'); await p5.click('summary:text("Ajouter un reste")'); await p5.fill('#rs-n', 'Gratin'); await p5.fill('#rs-q', '250 g'); await p5.click('#rsadd button'); assert.match(await p5.textContent('#slist'), /Reste : Gratin.*250 g/s);
     });
-    await check('Routine fixe : liste 2 jours avant les courses, étapes cochées, rien le reste du temps', async () => {
+    await check('Routine fixe : liste la veille des courses, étapes cochées, rien le reste du temps', async () => {
       const wd2 = (k) => new Date(day(k) + 'T12:00').getDay(), base = { key, profil, planning: {}, stock, planN: 7, prepJour: wd2(3) };
-      const far = await open({ ...base, coursesJour: wd2(4) }); assert.ok(!/prépare ta semaine/.test(await far.textContent('#alerts')));
-      const q = await open({ ...base, coursesJour: wd2(2) });
+      const far = await open({ ...base, coursesJour: wd2(2) }); assert.ok(!/prépare ta semaine/.test(await far.textContent('#alerts')));
+      const q = await open({ ...base, coursesJour: wd2(1) });
       assert.match(await q.textContent('#alerts'), /Courses [a-z]+ : prépare ta semaine.*Regarde ton stock.*Choisis petits-déj et goûters.*Prépare la liste/s); await view(q, '31-routine', '#alerts');
       await q.click('#alerts [data-sem]'); answer = { choix: [wk('Muffins', ['Farine', '200 g'])] };
       for (const k of ['pdj', 'gouter']) { await q.click(`[data-sask=${k}]`); await q.click(`.prop[data-k=${k}]`); }
       await go(q, 'cuisiner'); assert.match(await q.textContent('#alerts'), /✓ Choisis petits-déj/); await q.click('#alerts [data-go=prep]');
-      answer = { repas: [rep(2, 'Saumon et brocoli', 'Saumon', 'Brocoli', 'Riz')] }; await q.click('#cprep'); await q.waitForFunction(() => /Saumon/.test(document.querySelector('#clist').textContent));
+      answer = { repas: [rep(1, 'Saumon et brocoli', 'Saumon', 'Brocoli', 'Riz')] }; await q.click('#cprep'); await q.waitForFunction(() => /Saumon/.test(document.querySelector('#clist').textContent));
       const m = last(); assert.match(m, /en commençant le jour des courses/); assert.match(m, /FRAÎCHEUR/); assert.ok((await wide(q)) <= 0); await view(q, '32-courses', '#v-courses');
       await go(q, 'cuisiner'); assert.match(await q.textContent('#alerts'), /liste prête/);
       await go(q, 'courses'); await q.selectOption('#shopD', String(wd2(5))); assert.strictEqual(await read(q, 'coursesJour'), wd2(5));
