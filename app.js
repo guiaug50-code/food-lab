@@ -13,7 +13,7 @@ const SCH_COOK=obj({maj:{type:'array',items:obj({id:STR,reste:STR,niveau:{type:'
 const SCH_TICKET=obj({magasin:STR,type:{type:'string',enum:['ticket','commande']},retrait:STR,articles:{type:'array',items:obj({ticket:STR,nom:STR,quantite:STR,zone:{type:'string',enum:['frigo','congel','fl','plac']},stock_id:STR,alimentaire:{type:'boolean'},conservation_jours:{type:'integer'}})}});
 function trackUsage(u){if(!u)return;const m=new Date().toISOString().slice(0,7);let c;try{c=JSON.parse(localStorage.getItem('fl-cost'))||{}}catch(e){c={}}if(c.m!==m)c={m,usd:0,n:0};c.usd+=(u.input_tokens||0)*PRICE_IN+(u.output_tokens||0)*PRICE_OUT;c.n++;try{localStorage.setItem('fl-cost',JSON.stringify(c))}catch(e){}}
 async function ask(prompt,schema,files){
- const client=new Anthropic({apiKey:apiKey(),dangerouslyAllowBrowser:true,maxRetries:2,timeout:120000});
+ const client=new Anthropic({apiKey:apiKey(),dangerouslyAllowBrowser:true,maxRetries:2,timeout:240000});
  const r=await client.beta.messages.create({model:MODEL,max_tokens:16000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:files&&files.length?[...files.map(f=>f.pdf?{type:'document',source:{type:'base64',media_type:'application/pdf',data:f.data}}:{type:'image',source:{type:'base64',media_type:'image/jpeg',data:f.data}}),{type:'text',text:prompt}]:prompt}]});
  trackUsage(r.usage);
  if(r.stop_reason==='refusal')throw{code:'refusal'};
@@ -158,9 +158,7 @@ function renderAlerts(){
  if(due.length)h+=`<div class="alert dlc"><b>Arrivé à échéance : à toi de décider</b>${due.map(s=>`<div class="due"><span>${esc(s.n)}${s.qty?` <span class="q">${esc(s.qty)}</span>`:''}<small>${esc(dueTxt(s))}</small></span>${outBtns(s)}</div>`).join('')}<div class="note" style="margin-top:4px">Tant que tu ne touches pas « Jeter », je le compte comme utilisable.</div></div>`;
  if(u.length)h+=`<div class="alert dlc"><b>À finir vite</b>${u.slice(0,6).map(s=>{const d=D(s);return `<div class="fin"><span>${esc(s.n)}${s.o&&!s.rs?', ouvert':''}${d==null?'':d===1?' (demain)':` (${d} j)`}</span><button type="button" class="btn gh" data-out="fini" data-oid="${esc(s.id)}" aria-label="${esc(s.n)} : c’est fini">C’est fini</button></div>`}).join('')}${u.length>6?`<div class="note">et ${u.length-6} autre(s), dans Stock → À finir.</div>`:''}<div class="note" style="margin-top:4px">Les recettes les utiliseront en premier.</div></div>`;
  h+=pendingCards()+askYesterday()+routAlerts()+mzCard();
- const left=planLeft().length,had=plan&&plan.items&&plan.items.length;
- const lvl=left===0&&(had||shopState().level)?'now':left===1?'soon':'';
- if(lvl)h+=`<div class="alert shop"><b>${lvl==='now'?'Courses à prévoir':'Bientôt les courses'}</b>${lvl==='now'?(had?'Tu n’as plus de repas d’avance.':'Ton stock baisse et aucun repas n’est prévu.'):'Il ne te reste qu’un repas d’avance.'} Je peux préparer la liste de tes prochains repas.<br><button type="button" class="btn" data-go="prep">Préparer ma liste</button></div>`;
+ h+=weekCard();
  $('alerts').innerHTML=h;
 }
 $('alerts').addEventListener('click',e=>{if(e.target.closest('[data-mzb]')){mzToList();return}const pk=e.target.closest('[data-pick]');if(pk){pickup(pk.dataset.pick);return}const y=e.target.closest('[data-y]');if(y){const d=shift(-1),pl=plOf(d)||{act:'basket',h:''};setDay(d,y.dataset.y,pl.act,pl.h);toast('Noté, j’adapte les repas');renderAll();return}const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='prep')location.hash='courses'});
@@ -624,14 +622,15 @@ async function prepList(){
  const gi=planI.n?`- INVITÉS : ${planI.n} personne(s) en plus ${planI.all?'à CHAQUE repas':'au PREMIER repas seulement'}. Ajoute leurs portions dans les quantités.\n`:'';
  const prompt=ctx+`
 
-DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîners, en commençant au prochain repas) pour ${PORT()[who()]}, et donne pour CHACUN la liste COMPLÈTE de ses ingrédients avec les quantités. L'appli calcule elle-même la liste de courses à partir de ces ingrédients et du stock.
+DEMANDE : prévois les ${planN} prochains repas principaux (déjeuners ou dîners, en commençant ${inShop()&&toShop()>0?'le jour des courses, '+DAYN[shopDay()]:'au prochain repas'}) pour ${PORT()[who()]}, et donne pour CHACUN la liste COMPLÈTE de ses ingrédients avec les quantités. L'appli calcule elle-même la liste de courses à partir de ces ingrédients et du stock.
 JOURS À VENIR ET ACTIVITÉ :
-${nextDays(Math.ceil(planN/1.5)+1).join('\n')}
+${nextDays(Math.ceil(planN/1.5)+1+(inShop()?toShop():0)).join('\n')}
 RÈGLES :
 - Les soirs de séance, le dîner prévu est le dîner léger d'avant séance ; ajoute aussi à la liste de quoi faire la collation de récupération de ces soirs-là (sans la compter dans le nombre de repas). Le goûter de ces soirs-là est déjà préparé.
 - Les petits-déjeuners et goûters sont préparés à part, une fois par semaine : ne les prévois pas et n'ajoute rien pour eux.
 - Les deux objectifs permanents (diététique et originalité) s'appliquent à chaque repas. Varie protéines, légumes et cuisines d'un repas à l'autre. Adapte chaque repas à l'activité du jour.
-${gi}${stockRule}- Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().filter(s=>!(FL.risky(s)&&daysTo(lim(s))<0)).map(s=>s.n).join(', ')+')':''}.
+${gi}- FRAÎCHEUR (courses une seule fois par semaine, ${shopTxt()}) : poisson frais et viande hachée au plus tard le lendemain des courses, autres viandes fraîches et salades dans les 3 jours ; ensuite, surgelés, œufs, légumes secs, conserves et légumes qui se gardent (carotte, chou, poireau, courge).
+${stockRule}- Utilise d'abord le stock, surtout les produits à finir vite${urgent().length?' ('+urgent().filter(s=>!(FL.risky(s)&&daysTo(lim(s))<0)).map(s=>s.n).join(', ')+')':''}.
 - INGRÉDIENTS : n'oublie RIEN, y compris la viande ou le poisson, les matières grasses (huile, beurre), les aromates, épices, sauces et condiments. Quantités pour les portions demandées. Seuls sel, poivre et eau peuvent être omis. Nom simple et générique (ex. « Filets de poulet », « Huile d'olive »).
 - « pour » : vide si tout le monde en mange ; sinon le prénom de la seule personne servie avec cet ingrédient.
 - « en_stock » : « oui » seulement si le stock disponible en a assez pour ce repas, « partiel » s'il en reste un peu, « non » sinon.
@@ -645,7 +644,7 @@ Réponds uniquement en JSON : {"repas":[{"jour":"mardi 22/12","moment":"Dîner",
   if(!r.repas.length)throw{code:'vide'};
   const chk=await verify(r,ctx,rules,stockRule,seen);
   const items=(r.repas||[]).slice(0,12).map((x,i)=>({id:'p'+Date.now().toString(36)+i,jour:String(x.jour||''),moment:String(x.moment||''),titre:String(x.titre||''),pourquoi:String(x.pourquoi||''),ing:(x.ingredients||[]).map(g=>({n:String(g.nom||''),q:String(g.quantite||''),...(g.pour?{pour:String(g.pour).slice(0,30)}:{})})),done:false})).filter(x=>x.titre);
-  menus=seen;S.save('menus',menus);plan={t:now(),items,check:chk};S.save('plan',plan);
+  menus=seen;S.save('menus',menus);plan={t:now(),items,check:chk};S.save('plan',plan);if(inShop())S.save('listeLe',today());
   dropPlan();
   const k=buildList(r.repas||[]);planI={n:0,all:false};S.save('planI',planI);
   log(`Courses : ${k} article(s) préparés pour ${items.length} repas`);toast(`Liste prête : ${k} article(s) pour ${items.length} repas`);
@@ -662,7 +661,7 @@ async function verify(r,ctx,rules,stockRule,seen){
 MENU DÉJÀ PROPOSÉ (numéro. jour, moment : titre — ingrédients) :
 ${r.repas.map((x,i)=>`${i+1}. ${x.jour}, ${x.moment} : ${x.titre} — ${(x.ingredients||[]).map(g=>g.nom+' '+g.quantite).join(', ')}`).join('\n')}
 JOURS À VENIR ET ACTIVITÉ :
-${nextDays(Math.ceil(planN/1.5)+1).join('\n')}
+${nextDays(Math.ceil(planN/1.5)+1+(inShop()?toShop():0)).join('\n')}
 ${rules}
 ${stockRule}DÉFAUTS TROUVÉS PAR L'APPLI :
 ${k.ko.map(x=>`- repas ${x.i+1} : ${x.txt}`).join('\n')}
@@ -685,7 +684,8 @@ $('carnet').addEventListener('click',e=>{if(e.target.closest('[data-cm]')){carN+
 function renderCourses(){
   $('mzC').innerHTML=mzCard();
  const todo=courses.filter(c=>!c.done).length;
- $('pn').innerHTML=[3,5,7].map(n=>`<button type="button" class="chip" data-pn="${n}" aria-pressed="${planN===n}">${n} repas</button>`).join('')+`<button type="button" class="chip" data-ps aria-pressed="${planS}">Surtout avec mon stock</button>`;
+ $('pn').innerHTML=[3,5,7,10].map(n=>`<button type="button" class="chip" data-pn="${n}" aria-pressed="${planN===n}">${n} repas</button>`).join('')+`<button type="button" class="chip" data-ps aria-pressed="${planS}">Surtout avec mon stock</button>`;
+ if(document.activeElement!==$('shopD'))$('shopD').innerHTML=[1,2,3,4,5,6,0].map(n=>`<option value="${n}"${n===shopDay()?' selected':''}>${DAYN[n]}</option>`).join('');
  $('cprep').disabled=planBusy;$('cprep').textContent=planBusy?'Je prépare ta liste…':'Préparer ma liste';$('pinv').innerHTML=`<div class="stp">${stepper('pinv',planI.n)}</div>`+(planI.n?`<div class="chipset" style="margin-top:8px"><button type="button" class="chip" data-pall="0" aria-pressed="${!planI.all}">Au premier repas</button><button type="button" class="chip" data-pall="1" aria-pressed="${!!planI.all}">À tous les repas</button></div>`:'')+`<p class="note" style="margin-top:6px">En plus de : ${esc(WHO()[who()].replace(' (1 pers.)',''))} (se change dans Cuisiner).</p>`;
  $('cerr').innerHTML=planErr?`<div class="alert info">${esc(planErr)}</div>`:'';
   $('plan').innerHTML=driveCard();skipCard();
@@ -695,6 +695,7 @@ function renderCourses(){
 }
 $('cprep').addEventListener('click',prepList);
 $('pn').addEventListener('click',e=>{if(e.target.closest('[data-ps]')){planS=!planS;S.save('planS',planS);renderCourses();return}const b=e.target.closest('[data-pn]');if(!b)return;planN=+b.dataset.pn;S.save('planN',planN);renderCourses()});
+$('shopD').addEventListener('change',e=>{S.save('coursesJour',+e.target.value);log('Jour des courses : '+DAYN[+e.target.value]);toast('Courses chaque '+DAYN[+e.target.value]);e.target.blur();renderAll()});
 $('mzC').addEventListener('click',e=>{if(e.target.closest('[data-mzb]'))mzToList()});
 $('plan').addEventListener('click',e=>{if(e.target.closest('[data-act=drive]')){addDrive();renderAll()}});
 $('pinv').addEventListener('click',e=>{const a=e.target.closest('[data-pinv]'),b=e.target.closest('[data-pall]');if(a)planI={...planI,n:Math.min(20,Math.max(0,planI.n+ +a.dataset.pinv))};else if(b)planI={...planI,all:b.dataset.pall==='1'};else return;S.save('planI',planI);renderCourses()});
@@ -725,8 +726,17 @@ const semDue=()=>KS.filter(k=>SL.lotDue(left(k),toSess()));
 const semMiss=k=>(WK[k].next?WK[k].next.ing:[]).filter(g=>!BASICS.includes(norm(g.n))&&FL.decide(g.n,[g.q],findStock(g.n),!!ML.spiceId(g.n)).st==='buy'&&!onList(g.n));
 const lotName=k=>left(k)?WK[k].lot.titre:'';
 function routCtx(){const none=KS.filter(k=>!left(k)).map(k=>SEM[k].un);return `PETITS-DÉJ ET GOÛTERS PRÉPARÉS D'AVANCE CHAQUE SEMAINE (ne pas les remplacer) : ${KS.map(k=>`${SEM[k].un} = ${lotName(k)?lotName(k)+' ('+left(k)+' jours prêts)':'rien de prêt'}`).join(' ; ')}. Les ingrédients réservés à la prochaine préparation sont signalés dans le stock.\n${none.length?`Un ${none.join(' ou ')} demandé doit être rapide (moins de 10 min) : glucides, protéines et fruit.\n`:''}`}
+// ---------- ROUTINE FIXE : liste 2 jours avant, courses le même jour chaque semaine, préparation le jour de la séance.
+const shopDay=()=>{const n=S.load('coursesJour',6);return Number.isInteger(n)&&n>=0&&n<7?n:6};
+const toShop=()=>SL.daysTo(shopDay(),new Date().getDay()),inShop=()=>toShop()<=2;
+const shopTxt=()=>{const d=toShop();return d===0?'aujourd’hui':d===1?'demain':DAYN[shopDay()]};
+const listDone=()=>S.load('listeLe','')>=dkey(shift(toShop()-2));
+const semTodo=()=>semDue().filter(k=>!WK[k].next);
+function weekCard(){if(!inShop())return'';const todo=semTodo(),done=listDone(),n=courses.filter(c=>!c.done).length,ver=stock.filter(s=>s.lvl==='unk'&&!ML.isSpice(s)).length,st=(ok,t)=>`<li${ok?' class="ok"':''}>${ok?'✓ ':''}${t}</li>`;
+ if(done&&!todo.length)return n?`<div class="alert ready"><b>Courses ${esc(shopTxt())} : liste prête</b>${n} article${n>1?'s':''} à acheter.<br><button type="button" class="btn" data-go="prep">Voir ma liste</button></div>`:'';
+ return `<div class="alert shop"><b>Courses ${esc(shopTxt())} : prépare ta semaine</b><ol class="wk">${st(false,`Regarde ton stock${ver?` (${ver} à vérifier)`:''}`)}${st(!todo.length,'Choisis petits-déj et goûters')}${st(done,'Prépare la liste')}</ol><button type="button" class="btn" ${todo.length?'data-sem>Voir les choix':'data-go="prep">Préparer ma liste'}</button></div>`}
 // Alertes de l'accueil : choisir avant les courses, puis préparer le jour de la séance.
-function semCards(){const d=toSess(),due=semDue(),todo=due.filter(k=>!WK[k].next&&(d<=4||!left(k)));let h='';
+function semCards(){const d=toSess(),due=semDue(),todo=inShop()?[]:due.filter(k=>!WK[k].next&&d<=1);let h='';
  if(todo.length)h+=`<div class="alert shop"><b>Choisis tes ${esc(todo.map(k=>SEM[k].p.toLowerCase()).join(' et '))} de la semaine</b>Préparation ${esc(prepDay())}. Choisis avant les courses, pour tout acheter en une fois.<br><button type="button" class="btn" data-sem>Voir les choix</button></div>`;
  for(const k of KS){const x=WK[k].next;if(!x)continue;const m=semMiss(k);
   if(m.length)h+=`<div class="alert shop"><b>${SEM[k].p} : ${esc(x.titre)}</b>Il manque ${esc(m.slice(0,6).map(g=>g.n).join(', '))}${m.length>6?'…':''}.<br><button type="button" class="btn" data-semb="${k}">Ajouter aux courses</button></div>`;
@@ -772,7 +782,7 @@ function semDone(k){const x=WK[k].next;if(!x)return;const rows=useRows(x.ing.map
 async function semUsed(){const u=U;u.busy=true;renderPrep();const{prev,ch}=await takeStock(u);U=null;renderAll();toast(`Stock mis à jour : ${ch.length} produit(s)`,()=>{for(const p of prev)putStock(p);log('Mise à jour du stock annulée')})}
 function renderProg(){const el=$('prog'),k=KS.includes(G.meal)?G.meal:null,l=k&&left(k);if(!k){el.innerHTML='';return}
  el.innerHTML=l?`<div class="prog"><b>Déjà prêt : ${esc(WK[k].lot.titre)}</b> <span class="q">· encore ${l} jour${l>1?'s':''}</span><div class="note">${esc(WK[k].lot.jour)}</div><div class="note">Le bouton ci-dessous propose autre chose si tu veux changer.</div></div>`:`<div class="prog"><b>Pas de ${SEM[k].un} prêt</b><div class="note">Le bouton te propose une idée rapide en attendant ta préparation (${esc(prepDay())}).</div></div>`}
-function renderRout(){const need=semDue().filter(k=>!WK[k].next&&(toSess()<=4||!left(k)));$('rout').innerHTML=(need.length?`<div class="alert shop"><b>Avant de faire ta liste</b>Choisis tes ${esc(need.map(k=>SEM[k].p.toLowerCase()).join(' et '))} de la semaine : leurs ingrédients s’ajouteront ici.<br><button type="button" class="btn" data-sem>Voir les choix</button></div>`:'')+`<a class="btn spl" href="#prep" style="margin-bottom:12px"><span><b>Petits-déj et goûters</b><small>${KS.map(k=>`${SEM[k].p} : ${WK[k].next?'choisis':left(k)?'encore '+left(k)+' j':'à choisir'}`).join(' · ')}</small></span><span aria-hidden="true">›</span></a>`}
+function renderRout(){const need=semTodo().filter(()=>inShop()||toSess()<=1);$('rout').innerHTML=(need.length?`<div class="alert shop"><b>Avant de faire ta liste</b>Choisis tes ${esc(need.map(k=>SEM[k].p.toLowerCase()).join(' et '))} de la semaine : leurs ingrédients s’ajouteront ici.<br><button type="button" class="btn" data-sem>Voir les choix</button></div>`:'')+`<a class="btn spl" href="#prep" style="margin-bottom:12px"><span><b>Petits-déj et goûters</b><small>${KS.map(k=>`${SEM[k].p} : ${WK[k].next?'choisis':left(k)?'encore '+left(k)+' j':'à choisir'}`).join(' · ')}</small></span><span aria-hidden="true">›</span></a>`}
 const semBuyN=x=>x.ing.filter(g=>!BASICS.includes(norm(g.n))).filter(g=>{const s=findStock(g.n);return FL.decide(g.n,[g.q],s?avail(s):null,!!ML.spiceId(g.n)).st==='buy'}).map(g=>g.n);
 function semBox(k){const l=left(k),x=WK[k].next,pr=WK[k].props,ingL=y=>`<details class="paste"><summary>Ingrédients pour la semaine</summary><ul>${y.ing.map(g=>`<li>${esc(g.n)} : ${esc(g.q)}</li>`).join('')}</ul></details>`;
  let h=`<h2>${SEM[k].p}</h2>`;
@@ -845,7 +855,7 @@ $('ghSave').addEventListener('click',()=>{const v=$('ghIn').value.trim();if(!Mai
 $('ghDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-gh');localStorage.removeItem('fl-gist')}catch(e){}S.save('busst',{});toast('Boîte aux lettres déconnectée');renderSettings()});
 $('ghSync').addEventListener('click',()=>busSync(true));
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem('fl-key')}catch(e){}toast('Clé supprimée de ce téléphone');renderSettings()});
-$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,semaine:WK,pending:orders,prepJour:sessDay(),maison,profil:PF(),mags:mags(),menus});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
+$('expBtn').addEventListener('click',async()=>{const t=JSON.stringify({app:'foodlab',v:1,t:now(),stock,courses,repas,jours:days,plan,planning,semaine:WK,pending:orders,prepJour:sessDay(),coursesJour:shopDay(),maison,profil:PF(),mags:mags(),menus});try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée : colle-la dans Food Lab (Claude) ou dans une note')}catch(e){$('impTxt').value=t;$('impTxt').select();toast('Sélectionné : copie-le manuellement')}});
 // Code d'infos personnelles : gardé sur ce téléphone, sans toucher au stock.
 function setProfil(d){let ok=false;const p=d.profil;if(p&&typeof p==='object'&&!Array.isArray(p)){const avis={};for(const [k,v] of Object.entries(p.avis&&typeof p.avis==='object'?p.avis:{}))if(R.some(r=>r[0]===k)&&typeof v==='string')avis[k]=v.slice(0,300);const t=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';S.save('profil',{a:t(p.a,30),b:t(p.b,30),sport:t(p.sport,60),gouts:t(p.gouts,2000),...Object.fromEntries(LK.map(k=>[k,t(p[k],1000)]).filter(x=>x[1])),avis});ok=true}
  if(typeof d.mags==='string'&&d.mags.trim()){S.save('mags',d.mags.trim().slice(0,3000));ok=true}
@@ -859,6 +869,7 @@ $('impBtn').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').val
  stock=arr.map(clean);S.save('stock',stock);
  if(Array.isArray(d.courses)){courses=d.courses.filter(c=>c&&typeof c.n==='string').map(c=>({id:String(c.id||slug(c.n)+Date.now()),n:String(c.n).slice(0,80),qty:String(c.qty||''),ray:String(c.ray||guessRay(c.n)),done:!!c.done,...(typeof c.nb==='number'&&['g','ml','u'].includes(c.u)?{nb:c.nb,u:c.u,...(c.nr>0?{nr:+c.nr}:{})}:{}),...(c.src==='plan'||c.src==='routine'?{src:c.src}:{})}));S.save('courses',courses)}
  if(Array.isArray(d.repas)){repas=d.repas.filter(x=>x&&typeof x.titre==='string').map(x=>({...x,note:ML.note(x.note),note2:ML.note(x.note2)}));saveMeals()}
+ if(Number.isInteger(d.coursesJour))S.save('coursesJour',d.coursesJour);
  if(d.semaine){WK=semClean(d.semaine);semSave()}
  if(Array.isArray(d.menus)||d.plan){const pt=d.plan&&Array.isArray(d.plan.items)?[{t:d.plan.t,titres:d.plan.items.map(x=>x&&x.titre)}]:[];menus=[...pt,...(Array.isArray(d.menus)?d.menus:[])].filter(m=>m&&Array.isArray(m.titres)).slice(0,3).map(m=>({t:String(m.t||''),titres:m.titres.filter(t=>typeof t==='string').slice(0,12)}));S.save('menus',menus)}
  log(`Import : ${stock.length} produits chargés`);$('impTxt').value='';toast(stock.length+' produits importés');location.hash='cuisiner';renderAll()});

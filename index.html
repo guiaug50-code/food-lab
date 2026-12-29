@@ -149,7 +149,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 .outb{display:grid;grid-template-columns:repeat(4,auto);gap:6px;margin-top:6px}.outb .btn{min-height:44px;padding:0 8px;font-size:14px;background:var(--bg);margin:0}
 .due{padding:8px 0;border-top:1px solid var(--line)}.due:first-of-type{border-top:0}.due small{display:block;color:var(--soft);font-size:13px}.due .q{color:var(--soft)}
 .stp{display:flex;align-items:center;gap:14px}.stp b{min-width:24px;text-align:center;font-size:18px}.stp .btn{min-width:48px;font-size:20px;background:var(--bg)}#invT{margin-top:8px}#invT[hidden]{display:none}
-.tip2{background:color-mix(in srgb,var(--acc) 14%,transparent);padding:10px 12px;border-radius:10px;margin-top:10px;font-size:15px}.tip2 p{margin:6px 0 0}.tip2 p b{display:inline}.fb .t{margin:12px 0 6px;font-weight:500}.prop .meta .tip{display:block;color:var(--acc);font-weight:500}
+.tip2{background:color-mix(in srgb,var(--acc) 14%,transparent);padding:10px 12px;border-radius:10px;margin-top:10px;font-size:15px}.tip2 p{margin:6px 0 0}.tip2 p b{display:inline}.wk{margin:4px 0 8px;padding-left:20px}.wk .ok{color:var(--ok)}.fb .t{margin:12px 0 6px;font-weight:500}.prop .meta .tip{display:block;color:var(--acc);font-weight:500}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -199,7 +199,8 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 </section>
 <section id="v-courses" hidden>
  <div class="gen">
-  <label class="t">Courses pour mes prochains repas</label>
+  <label class="t" for="shopD">Mes courses, chaque</label><select id="shopD"></select>
+  <label class="t">Pour combien de repas</label>
   <div class="chipset" id="pn"></div>
   <label class="t">Invités en plus</label><div id="pinv"></div>
   <button class="btn acc" id="cprep" style="width:100%;margin-top:12px">Préparer la liste</button>
