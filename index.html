@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Food Lab</title>
-<meta name="claude:search" content="Application de cuisine installable du foyer : un grand bouton Générer des recettes propose quatre plats faisables avec le stock, adaptés à l'activité sportive du jour, puis affiche la recette complète. Alerte sur les dates de consommation proches et sur les courses à prévoir, avec une liste préparée par rayon. Stock des frigos, congélateur et placards modifiable d'un geste, en violet aubergine et jaune mangue.">
+<meta name="claude:search" content="Application de cuisine installable du foyer : un grand bouton Générer des recettes propose trois plats faisables avec le stock, adaptés à l'activité sportive du jour, puis affiche la recette complète. Alerte sur les dates de consommation proches et sur les courses à prévoir, avec une liste préparée par rayon. Stock des frigos, congélateur et placards modifiable d'un geste, en violet aubergine et jaune mangue.">
 <meta name="theme-color" content="#101216"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Food Lab">
 <style>
 /* Style commun des 3 applis (validé par JJ le 20/12/2026) : toujours sombre, Food Lab en vert. */
@@ -145,7 +145,11 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 .ci small.tip{color:var(--acc);font-weight:500}
 
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
-#toast.on{opacity:1}
+#toast.on{opacity:1}#toast.act{display:flex;align-items:center;gap:12px;pointer-events:auto;width:max-content;bottom:calc(76px + env(safe-area-inset-bottom))}#toast button{min-height:44px;padding:0 12px;border:0;border-radius:8px;background:var(--bg);color:var(--ink);font-weight:600;flex:none}
+.outb{display:grid;grid-template-columns:repeat(4,auto);gap:6px;margin-top:6px}.outb .btn{min-height:44px;padding:0 8px;font-size:14px;background:var(--bg);margin:0}
+.due{padding:8px 0;border-top:1px solid var(--line)}.due:first-of-type{border-top:0}.due small{display:block;color:var(--soft);font-size:13px}.due .q{color:var(--soft)}
+.stp{display:flex;align-items:center;gap:14px}.stp b{min-width:24px;text-align:center;font-size:18px}.stp .btn{min-width:48px;font-size:20px;background:var(--bg)}#invT{margin-top:8px}#invT[hidden]{display:none}
+.tip2{background:color-mix(in srgb,var(--acc) 14%,transparent);padding:10px 12px;border-radius:10px;margin-top:10px;font-size:15px}.tip2 p{margin:6px 0 0}.tip2 p b{display:inline}.wk{margin:4px 0 8px;padding-left:20px}.wk .ok{color:var(--ok)}.fb .t{margin:12px 0 6px;font-weight:500}.prop .meta .tip{display:block;color:var(--acc);font-weight:500}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -167,6 +171,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
    <div id="actTime" hidden><label class="t" for="actH">Heure de la séance</label><input id="actH" type="time"></div>
    <label class="t">Repas</label><div class="chipset" id="meal"></div>
    <label class="t">Pour qui ?</label><div class="chipset" id="who"></div>
+   <label class="t">Invités en plus</label><div class="stp" id="inv"></div><input id="invT" maxlength="200" placeholder="Allergies ou régime des invités (facultatif)" aria-label="Allergies ou régime des invités" autocomplete="off" hidden>
   </details>
   <input id="must" list="stocklist" placeholder="Un ingrédient à utiliser ? (facultatif)" aria-label="Ingrédient à utiliser absolument"><datalist id="stocklist"></datalist>
   <div id="prog"></div>
@@ -187,21 +192,26 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
  <div class="bar"><input id="sq" type="search" placeholder="Chercher un produit…" aria-label="Chercher un produit"></div>
  <div class="chipset" id="sf" style="margin-bottom:8px"></div>
  <div id="slist"></div>
- <form class="add" id="sadd"><input id="sa-n" placeholder="Nouveau produit" aria-label="Nouveau produit" required><select id="sa-z" aria-label="Zone"></select><button class="btn">Ajouter</button></form>
+ <form class="add spadd" id="sadd"><input id="sa-n" placeholder="Nouveau produit, je le range tout seul" aria-label="Nouveau produit" maxlength="80" required><button class="btn">Ajouter</button></form>
+ <details class="paste"><summary>Ajouter un reste</summary><form id="rsadd"><input id="rs-n" placeholder="Quel plat ?" aria-label="Quel plat ?" maxlength="60" required><div class="two" style="margin-top:8px"><input id="rs-q" placeholder="Ex. 300 g, 2 portions" aria-label="Quantité de restes" maxlength="40" autocomplete="off"><select id="rs-z" aria-label="Où est-il rangé"><option value="frigo">Au frigo, 3 jours</option><option value="congel">Au congélateur</option></select></div><button class="btn" style="margin-top:8px;width:100%">Ajouter ce reste</button></form></details>
+ <details id="gone"><summary>Finis ou jetés récemment</summary><div id="goneL"></div></details>
  <details><summary>Derniers changements</summary><ul class="log" id="log"></ul></details>
 </section>
 <section id="v-courses" hidden>
  <div class="gen">
-  <label class="t">Courses pour mes prochains repas</label>
+  <label class="t" for="shopD">Mes courses, chaque</label><select id="shopD"></select>
+  <label class="t">Pour combien de repas</label>
   <div class="chipset" id="pn"></div>
+  <label class="t">Invités en plus</label><div id="pinv"></div>
   <button class="btn acc" id="cprep" style="width:100%;margin-top:12px">Préparer la liste</button>
-  <p class="note">Je prévois des repas équilibrés et originaux à partir de ce que tu as, et je n’ajoute que ce qui manque pour les cuisiner, plus les courses de tes petits-déj et goûters programmés quand un lot est à préparer.</p>
+  <p class="note">Je n’ajoute que ce qui te manque, dans des tailles qui existent en magasin. Les plats prévus avec ces courses te seront proposés dans Cuisiner, au moment de choisir ton repas.</p>
  </div>
  <div id="mzC"></div>
  <div id="cerr"></div>
  <div id="rout"></div>
  <div id="plan"></div>
  <div id="clist"></div>
+ <div id="cskip"></div>
  <form class="add" id="cadd"><input id="ca-n" placeholder="Ajouter un article" aria-label="Article à acheter" required><input id="ca-q" placeholder="Quantité" aria-label="Quantité"><button class="btn">Ajouter</button></form>
  <div class="bar"><button class="btn gh" id="ccopy">Copier la liste</button><button class="btn gh" id="cclear">Retirer les articles cochés</button></div>
 </section>
@@ -249,7 +259,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
   <label class="t" for="impTxt" style="display:block;margin:14px 0 6px;font-weight:500">Importer un code (stock ou infos personnelles)</label>
   <textarea id="impTxt" placeholder="Colle ici le code fourni par Claude"></textarea>
   <div class="row2"><button type="button" class="btn gh" id="impBtn">Importer</button></div></div>
- <p class="note">Food Lab v2.4.2 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
+ <p class="note">Food Lab v2.5.0 · recettes générées par Claude (claude-opus-5-5) · les propositions ne remplacent pas une vérification des allergènes ni un avis médical.</p>
 </section>
 </div></main>
 <div id="toast" role="status"></div>
@@ -258,6 +268,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 <script src="stocklib.js"></script>
 <script src="menulib.js"></script>
 <script src="maisonlib.js"></script>
+<script src="foyerlib.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

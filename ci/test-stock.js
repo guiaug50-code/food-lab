@@ -9,17 +9,8 @@ const check = (label, fn) => {
   fn();
   console.log('OK   ', label);
 };
-const LOT = [['Farine T80', '560 g', 'Épicerie'], ['Œufs', '14', 'Frais'], ['Skyr nature', '1,4 kg', 'Frais'], ['Kiwis', '7', 'Fruits et légumes'], ['Riz soufflé nature', '280 g', 'Épicerie'], ['Sucre', '56 g (facultatif)', 'Épicerie']];
 const p = (n, lvl = 'ok', qty = '', x = {}) => ({ id: n, n, lvl, qty, d: '', ...x });
 const T = '2027-01-10';
-check('Réserve : produits propres aux lots, jamais les produits de base ni les voisins', () => {
-  for (const x of ['Farine T80', 'Skyr', 'Kiwi', 'Riz soufflé']) assert.ok(L.isReserved(p(x), LOT), x);
-  for (const x of ['Farine', 'Œufs', 'Riz basmati', 'Sucre', 'Poulet']) assert.ok(!L.isReserved(p(x), LOT), x);
-});
-check('Réserve : le choix à la main gagne toujours', () => {
-  assert.ok(!L.isReserved(p('Skyr', 'ok', '', { r: false }), LOT));
-  assert.ok(L.isReserved(p('Œufs', 'ok', '', { r: true }), LOT));
-});
 check('Quantités comparables, et rien d’inventé sinon', () => {
   assert.deepStrictEqual(L.qty('1,4 kg'), { v: 1400, u: 'g' });
   assert.deepStrictEqual(L.qty('2 x 500 g'), { v: 1000, u: 'g' });
@@ -28,14 +19,6 @@ check('Quantités comparables, et rien d’inventé sinon', () => {
   assert.deepStrictEqual(L.qty('6'), { v: 6, u: 'u' });
   assert.deepStrictEqual(L.qty('4 sachets de 11 g'), { v: 44, u: 'g' }); // v2.3 : le format est multiplié
   for (const x of ['', '2 paquets', '½ pot', '500 g + 2']) assert.strictEqual(L.qty(x), null, x);
-});
-const full = [p('Farine T80', 'ok', '1 kg'), p('Œufs', 'ok', '18'), p('Skyr', 'ok', '1,5 kg'), p('Kiwis', 'ok', '8'), p('Riz soufflé', 'ok')];
-check('Lot complet : tout est là, le facultatif ne bloque pas', () => assert.ok(L.lotState(LOT, full, T).ready));
-check('Lot : trop peu, périmé, épuisé ou à vérifier', () => {
-  const st = L.lotState(LOT, [p('Farine T80', 'ok', '300 g'), p('Œufs', 'none'), p('Skyr', 'ok', '2 kg', { d: '2027-01-09' }), p('Kiwis', 'unk'), p('Riz soufflé')], T);
-  assert.deepStrictEqual(st.missing.map((x) => x.n), ['Farine T80', 'Œufs', 'Skyr nature']);
-  assert.deepStrictEqual(st.check.map((x) => x.n), ['Kiwis']);
-  assert.ok(!st.ready);
 });
 check('Séance : jour fixe et moment de préparer', () => {
   assert.strictEqual(L.daysTo(0, 0), 0);
@@ -47,7 +30,7 @@ check('Séance : jour fixe et moment de préparer', () => {
 check('Manquants : absent, épuisé ou réservé ; peu ou inconnu = à vérifier', () => {
   const st = [p('Riz'), p('Skyr'), p('Tomate', 'low'), p('Oignon', 'none')];
   const find = (x) => st.find((s) => L.norm(s.n) === L.norm(x));
-  const r = L.shortage(['Riz', 'Skyr', 'Tomates', 'Oignon', 'Poulet', 'Sel'].map((n) => ({ n })), find, (s) => L.isReserved(s, LOT), ['sel']);
+  const r = L.shortage(['Riz', 'Skyr', 'Tomates', 'Oignon', 'Poulet', 'Sel'].map((n) => ({ n })), find, (s) => s.n === 'Skyr', ['sel']);
   assert.deepStrictEqual(r.missing.map((x) => x.n), ['Skyr', 'Oignon', 'Poulet']);
   assert.ok(r.missing[0].res);
   assert.deepStrictEqual(r.check.map((x) => x.n), ['Tomates']);
@@ -84,7 +67,6 @@ check('Une épice ne remplace pas un autre ingrédient', () => {
   const s = (n) => p(n, 'ok', '', { zone: 'plac' });
   assert.ok(!M.spiceFits(s('Vinaigre de riz'), 'Riz') && !M.spiceFits(s('Riz'), 'Vinaigre de riz') && !M.spiceFits(s('Ail en poudre'), 'Ail') && !M.spiceFits(s('Curry'), 'Pâte de curry') && !M.spiceFits(s('Coriandre moulue'), 'Coriandre fraîche'));
   assert.ok(M.spiceFits(s('Paprika'), 'Paprika doux') && M.spiceFits(s('Riz'), 'Riz basmati') && M.spiceFits(s('Bouillon cube'), 'Bouillon de poulet'));
-  assert.strictEqual(L.itemState(['Gingembre frais', '28 g'], [s('Gingembre moulu')], T).st, 'non');
 });
 check('Écran épices : chaque épice du stock apparaît une fois, rien n’est perdu', () => {
   const st = [p('Paprika'), p('Paprika doux'), p('Cumin', 'unk'), p('Maison', 'ok', '', { ep: true }), p('Riz')];
