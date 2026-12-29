@@ -31,9 +31,9 @@ check('Quantités comparables, et rien d’inventé sinon', () => {
 });
 const full = [p('Farine T80', 'ok', '1 kg'), p('Œufs', 'ok', '18'), p('Skyr', 'ok', '1,5 kg'), p('Kiwis', 'ok', '8'), p('Riz soufflé', 'ok')];
 check('Lot complet : tout est là, le facultatif ne bloque pas', () => assert.ok(L.lotState(LOT, full, T).ready));
-check('Lot : trop peu, périmé, épuisé ou à vérifier', () => {
+check('Lot : trop peu, épuisé ou à vérifier ; date passée encore comptée tant que rien n’est jeté', () => {
   const st = L.lotState(LOT, [p('Farine T80', 'ok', '300 g'), p('Œufs', 'none'), p('Skyr', 'ok', '2 kg', { d: '2027-01-09' }), p('Kiwis', 'unk'), p('Riz soufflé')], T);
-  assert.deepStrictEqual(st.missing.map((x) => x.n), ['Farine T80', 'Œufs', 'Skyr nature']);
+  assert.deepStrictEqual(st.missing.map((x) => x.n), ['Farine T80', 'Œufs']);
   assert.deepStrictEqual(st.check.map((x) => x.n), ['Kiwis']);
   assert.ok(!st.ready);
 });

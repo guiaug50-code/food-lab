@@ -74,7 +74,7 @@ let n = 0;
     await check('Délai d’alerte réglable, puis « C’est fini »', async () => {
       await go(p, 'reglages'); await p.selectOption('#dlcSel', '7'); await go(p, 'cuisiner');
       assert.match(await p.textContent('#alerts'), /Skyr \(5 j\)/);
-      await p.click('[data-fin=skyr]');
+      await p.click('#alerts [data-out=fini][data-oid=skyr]');
       assert.strictEqual((await read(p, 'stock')).find((s) => s.id === 'skyr').lvl, 'none');
     });
     await check('Carnet : recettes faisables et manquants ajoutés aux courses', async () => {
@@ -102,7 +102,7 @@ let n = 0;
       await shot(p, '2-courses');
     });
     await check('Infos personnelles : absentes du code public, collées puis gardées sur le téléphone', async () => {
-      const src = ['app.js', 'index.html', 'foodbus.js', 'stocklib.js', 'menulib.js', 'maisonlib.js', 'mailbox.js', 'README.md'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+      const src = ['app.js', 'index.html', 'foodbus.js', 'stocklib.js', 'menulib.js', 'maisonlib.js', 'foyerlib.js', 'mailbox.js', 'README.md'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
       assert.ok(!/[ÀA] \d+(,\d+)?\/10/i.test(src) && !/\d{5} |\brue d/i.test(src.replace(/https?:\S+/g, '')), 'note ou adresse dans le code');
       const before = await read(p, 'stock');
       await go(p, 'reglages');
@@ -154,13 +154,12 @@ let n = 0;
       await go(p, 'courses'); await p.click('[data-ps]');
       const g = (nom, en_stock) => ({ nom, quantite: '100 g', rayon: 'Frais', en_stock, magasin: '', conseil: '' });
       answer = { repas: [{ jour: 'lundi', moment: 'Dîner', titre: 'Riz au poulet', pourquoi: '', ingredients: [g('Riz', 'oui'), g('Poulet', 'oui'), g('Crème fraîche', 'non')] }, { jour: 'mardi', moment: 'Dîner', titre: 'Riz au miel', pourquoi: '', ingredients: [g('Riz', 'oui'), g('Miel', 'oui')] }] };
-      await p.click('#cprep'); await p.waitForSelector('#plan .ci');
+      await p.click('#cprep'); await p.waitForFunction(() => /Crème fraîche/.test(document.querySelector('#clist').textContent));
       assert.match(JSON.parse(prompts.at(-1)).messages[0].content, /MENU AVEC LE STOCK/);
-      const t = await p.textContent('#plan');
-      assert.match(t, /Riz au poulet.*Manque : Crème fraîche.*Riz au miel.*Tout est en stock.*déjà sur ta liste/s);
-      assert.match(t, /À revoir :.*pas de légume.*n’a pas fait mieux : j’ai gardé le premier menu/s);
+      assert.ok(!/Riz au poulet|Riz au miel/.test(await p.textContent('#v-courses')) && !/Riz au/.test(await p.textContent('#v-stock'))); // v2.5 : plus de menu ici
+      assert.strictEqual((await read(p, 'plan')).items.length, 2);
       assert.strictEqual(prompts.filter((x) => x.includes('MENU DÉJÀ PROPOSÉ')).length, 1);
-      await p.click('#clist .ci:has-text("Crème fraîche") [data-act=rm]');
+      await p.click('#clist .ci:has-text("Crème fraîche") [data-act=rm]'); assert.match(await p.textContent('#plan'), /Il manque encore.*Crème fraîche/s);
       await p.click('#plan [data-act=drive]');
       assert.ok((await read(p, 'courses')).some((c) => c.n === 'Crème fraîche'));
       await shot(p, '4-menu');
@@ -271,60 +270,28 @@ let n = 0;
       answer = { recettes: [] }; await q.click('#go'); await q.waitForFunction(() => !document.querySelector('#go').disabled);
       assert.match(last(), /QUANTITÉS RÉELLEMENT UTILISÉES[^\n]*Riz : 250 g prévu, 180 g utilisé \(Riz au poulet\)/);
     });
-    await check('Repas coché dans le menu : même question, une seule baisse, remettable', async () => {
-      const it = (id, titre, ing) => ({ id, jour: 'lundi', moment: 'Dîner', titre, pourquoi: '', ing, done: false });
-      const q = await open({ key, profil, planning: {}, stock: [item('riz', 'Riz', 'plac', 'ok', '1 kg')], plan: { t: '2027-01-01T00:00:00Z', items: [it('a', 'Riz nature', [{ n: 'Riz', q: '200 g' }]), it('b', 'Soupe', [{ n: 'Poireau', q: '1' }])] } });
-      const riz = async () => (await read(q, 'stock'))[0].qty;
-      await go(q, 'courses'); await q.click('#pl-a'); await q.waitForSelector('#plan .use #us-0');
-      assert.strictEqual(await riz(), '1 kg');
-      await q.fill('#us-0', '150 g'); await view(q, '19-utilise-menu', '#plan'); await q.click('#plan [data-uok]'); await q.waitForSelector('[data-pundo]');
-      assert.strictEqual(await riz(), '850 g');
-      await q.click('#pl-a'); await q.click('#pl-a');
-      assert.strictEqual(await q.locator('#us-0').count(), 0); assert.strictEqual(await riz(), '850 g');
-      await q.click('[data-pundo]'); assert.strictEqual(await riz(), '1 kg');
-      await q.click('[data-puse=a]'); await q.click('#plan [data-uno]'); assert.strictEqual(await riz(), '1 kg');
-      assert.ok((await wide(q)) <= 0);
-    });
     const gg = (nom, rayon = 'Frais') => ({ nom, quantite: '100 g', rayon, en_stock: 'oui', magasin: '', conseil: '' });
     const rep = (k, titre, ...i) => ({ jour: day(k).slice(8) + '/' + day(k).slice(5, 7), moment: 'Dîner', titre, pourquoi: 'x', ingredients: i.map((x) => gg(x)) });
-    await check('Menu : une seule correction demandée, puis ce qui reste est affiché', async () => {
+    await check('Menu : une seule correction demandée à l’IA', async () => {
       await go(p2, 'courses'); prompts.length = 0;
       const first = { repas: [rep(0, 'Plat ancien 3', 'Poulet', 'Carottes', 'Riz'), rep(1, 'Dinde au riz', 'Dinde', 'Riz'), rep(2, 'Saumon et épinards', 'Saumon', 'Épinards')] };
       answer = (b) => (b.includes('MENU DÉJÀ PROPOSÉ') ? { repas: [{ numero: 2, ...rep(5, 'Omelette aux champignons', 'Œufs', 'Champignons') }] } : first);
-      await p2.click('#cprep'); await p2.waitForSelector('#plan .chk');
+      await p2.click('#cprep'); await p2.waitForFunction(() => !document.querySelector('#cprep').disabled);
       assert.strictEqual(prompts.length, 2);
       const q = last();
       assert.match(q, /repas 1 : .*déjà vu.*repas 2 : .*deux fois de suite volaille.*repas 2 : .*pas de légume/s);
       const pl = await read(p2, 'plan');
       assert.deepStrictEqual(pl.items.map((x) => x.titre), ['Plat ancien 3', 'Omelette aux champignons', 'Saumon et épinards']);
       assert.strictEqual(pl.items[1].jour, first.repas[1].jour);
-      const t = await p2.textContent('#plan .chk');
-      assert.match(t, /Vérifié : protéine différente.*un légume à chaque repas.*À revoir :.*Plat ancien 3.*corriger le menu une fois/s);
-      assert.ok(!/récupération/.test(t));
+      assert.ok(pl.check.ko.some((x) => /Plat ancien 3/.test(x)) && pl.check.fix === 'fait');
       assert.ok((await wide(p2)) <= 0);
-      await view(p2, '11-menu-verifie', '#plan');
-    });
-    await check('Plat coché dans le menu : historique et deux notes ; décoché puis recoché sans perte', async () => {
-      const id = (await read(p2, 'plan')).items[1].id, box = '#pl-' + id;
-      const n0 = (await read(p2, 'repas')).length, s0 = await read(p2, 'stock');
-      await p2.click(box);
-      await p2.selectOption(`[data-plr=${id}] [data-nt=note2]`, '10');
-      let r = (await read(p2, 'repas'))[0];
-      assert.deepStrictEqual([r.titre, r.note, r.note2], ['Omelette aux champignons', null, 10]);
-      assert.deepStrictEqual(await read(p2, 'stock'), s0);
-      await view(p2, '12-menu-note', '#plan');
-      await p2.click(box);
-      assert.strictEqual((await read(p2, 'repas')).length, n0);
-      await p2.click(box);
-      r = await read(p2, 'repas');
-      assert.deepStrictEqual([r.length, r[0].note2], [n0 + 1, 10]);
     });
     await check('3 derniers menus gardés et envoyés ; menu correct : aucun appel en plus', async () => {
       answer = (b) => { const k = prompts.length; return { repas: [rep(0, 'Gratin numéro ' + k, 'Poulet', 'Carottes'), rep(1, 'Poêlée numéro ' + k, 'Saumon', 'Brocoli')] }; };
       for (let i = 0; i < 4; i++) { const k = prompts.length; await p2.click('#cprep'); await p2.waitForFunction(() => !document.querySelector('#cprep').disabled); assert.strictEqual(prompts.length, k + 1); }
       assert.strictEqual((await read(p2, 'menus')).length, 3);
       assert.match(last(), /3 DERNIERS MENUS[^\n]*Gratin numéro/);
-      assert.match(await p2.textContent('#plan .chk'), /Vérifié : aucun plat déjà vu/);
+      assert.deepStrictEqual((await read(p2, 'plan')).check.ko, []);
     });
     await check('Export puis import sur un autre téléphone : épices, notes et menus retrouvés ; ancien export accepté', async () => {
       await p2.evaluate(() => { navigator.clipboard.writeText = async () => { throw Error(); }; });
@@ -456,6 +423,104 @@ let n = 0;
       await q.click('[data-who=g]'); answer = { recettes: [] }; await q.click('#go'); await q.waitForTimeout(300);
       assert.match(last(), /Repas pour Alix seulement/); assert.ok(!/plat commun ne contient/.test(last()) && !/Sam : DÉTESTE/.test(last()));
       await q.context().close();
+    });
+    // ---------- v2.5
+    const lots = { pdj: { v: 'A', d: day(-1), adj: 0, s2: false, buy: '' }, gouter: { d: day(-1), adj: 0, buy: '' } };
+    const p5 = await open({ key, profil, planning: {}, routines: lots, planN: 3, prepJour: new Date().getDay(), who: '"ge"', stock: [
+      item('jus', 'Jus de citron', 'frigo', 'low', '1 bouteille', { o: day(-6) }), item('anana', 'Ananas', 'frigo', 'ok', '1', { d: day(0), note: 'date estimée', upd: day(-2) + 'T10:00:00Z' }),
+      item('riz', 'Riz', 'frigo', 'ok', '1 kg'), item('fond', 'Fond de veau', 'plac', 'low', '1'), item('jambon', 'Jambon', 'frigo', 'ok', '4 tranches', { d: day(-1) }), item('creme', 'Crème', 'frigo', 'ok', '20 cl', { o: day(-3) }), item('vide', 'Quinoa', 'plac', 'none'), item('fond2', 'Semoule', 'plac', 'unk')],
+      courses: [{ id: 'c1', n: 'Beurre', qty: '20 g', ray: 'Frais', done: false, src: 'plan' }, { id: 'c2', n: 'Riz basmati', qty: '250 g', ray: 'Épicerie', done: false, src: 'plan' }, { id: 'c3', n: 'Beurre doux perso', qty: '20 g', ray: 'Frais', done: false }] });
+    const S5 = async (id) => (await read(p5, 'stock')).find((x) => x.id === id);
+    await check('2.5, première ouverture : rangement refait, ananas et jus de citron plus jetés trop tôt, ancienne liste corrigée', async () => {
+      assert.deepStrictEqual([(await S5('riz')).zone, (await S5('anana')).zone, (await S5('anana')).d], ['plac', 'fl', day(6)]);
+      const a = await p5.textContent('#alerts');
+      assert.ok(!/Ananas|Jus de citron/.test(a), a);
+      assert.deepStrictEqual((await read(p5, 'courses')).map((c) => [c.n, c.qty]), [['Beurre', '1 plaquette de 250 g'], ['Beurre doux perso', '20 g']]);
+    });
+    await check('Échéance : prévenu, toujours utilisable, puis J+1, jeter, annuler', async () => {
+      assert.match(await p5.textContent('#alerts'), /à toi de décider.*Jambon.*mieux vaut jeter.*Crème.*Ouvert depuis 3 jours/s);
+      await view(p5, '22-echeance', '#alerts'); assert.ok((await wide(p5)) <= 0);
+      answer = { recettes: [{ titre: 'Quiche', duree_min: 20, pourquoi: 'x', ingredients_stock: ['Jambon', 'Crème'], manque: [], a_part: '', fiche: '' }] };
+      await p5.click('#go'); await p5.waitForSelector('.prop');
+      assert.strictEqual(await p5.locator('.prop .miss').count(), 0);
+      assert.match(last(), /propose exactement 5 recettes/); assert.match(last(), /Jambon \(Frigo\)[^\n]*DATE PASSÉE, gardé par le foyer : utilisable/);
+      assert.ok(!/priorité ces produits[^\n]*Jambon/.test(last()) && /priorité ces produits[^\n]*Crème/.test(last()));
+      await p5.click('#alerts [data-out="1"][data-oid=creme]');
+      assert.strictEqual((await S5('creme')).x, day(1)); assert.match(await p5.textContent('#alerts'), /À finir vite.*Crème, ouvert \(demain\)/s);
+      await p5.click('#alerts [data-out=jete][data-oid=jambon]');
+      await go(p5, 'stock'); assert.ok(!/Jambon|Quinoa/.test(await p5.textContent('#slist')));
+      await p5.click('#toast button'); assert.match(await p5.textContent('#slist'), /Jambon/); assert.strictEqual((await S5('jambon')).d, day(-1));
+      await p5.click('[data-id=jambon] [data-act=edit]'); await p5.click('[data-id=jambon] [data-lvl=none]'); assert.ok(!/Jambon/.test(await p5.textContent('#slist')));
+      await p5.click('[data-id=creme] [data-act=edit]'); await p5.click('[data-id=creme] [data-out="2"]'); assert.strictEqual((await S5('creme')).x, day(3));
+      await p5.click('#gone summary'); await p5.click('[data-back=vide]'); assert.match(await p5.textContent('#slist'), /Quinoa/);
+    });
+    await check('Ajout : rangé tout seul ; la main garde le dernier mot', async () => {
+      for (const n of ['Courgettes', 'Lentilles', 'Yaourts', 'Glace vanille']) { await p5.fill('#sa-n', n); await p5.click('#sadd button'); }
+      const z = Object.fromEntries((await read(p5, 'stock')).map((s) => [s.n, s.zone]));
+      assert.deepStrictEqual([z.Courgettes, z.Lentilles, z.Yaourts, z['Glace vanille']], ['fl', 'plac', 'frigo', 'congel']);
+      await p5.selectOption('#e-z', 'frigo'); assert.strictEqual((await read(p5, 'stock')).find((s) => s.n === 'Glace vanille').zm, true);
+      assert.ok((await wide(p5)) <= 0); await view(p5, '23-stock', '#slist');
+    });
+    await check('Courses : tailles vendues, stock déduit, invités, rien de déjà là', async () => {
+      await go(p5, 'courses'); await p5.click('[data-pinv="1"]'); await p5.click('[data-pinv="1"]');
+      const g = (nom, quantite, en_stock = 'non') => ({ nom, quantite, rayon: 'Frais', en_stock, magasin: '', conseil: '', pour: '' });
+      answer = { repas: [{ ...rep(0, 'Poulet au riz et brocoli'), ingredients: [g('Filets de poulet', '280 g'), g('Riz basmati', '200 g', 'partiel'), g('Beurre', '20 g'), g('Fond de veau', '1 c. à soupe'), g('Jus de citron', '2 c. à soupe'), g('Brocoli', '300 g')] }, { ...rep(1, 'Saumon, semoule et courgettes'), ingredients: [g('Saumon', '250 g'), g('Semoule', '150 g'), g('Beurre', '30 g'), g('Œufs', '2'), g('Courgettes', '400 g'), g('Riz', '1 kg')] }] };
+      await p5.click('#cprep'); await p5.waitForFunction(() => /Saumon/.test(document.querySelector('#clist').textContent));
+      const c = Object.fromEntries((await read(p5, 'courses')).filter((x) => x.src === 'plan').map((x) => [x.n, x.qty]));
+      assert.deepStrictEqual(c, { 'Filets de poulet': '300 g', 'Riz basmati': '1 paquet de 500 g', Beurre: '1 plaquette de 250 g', Brocoli: '1', Saumon: '250 g', 'Œufs': '1 boîte de 6' });
+      assert.match(prompts.at(-1), /INVITÉS : 2 personne\(s\) en plus au PREMIER repas/); assert.strictEqual((await read(p5, 'planI')).n, 0);
+      const t = await p5.textContent('#v-courses');
+      assert.match(t, /À vérifier chez toi.*Semoule/s); assert.match(t, /Déjà chez toi.*Fond de veau.*Jus de citron/s); assert.ok(!/Poulet au riz|Saumon, semoule/.test(t));
+      assert.match(t, /il manque 50 g/); assert.ok((await wide(p5)) <= 0); await view(p5, '24-courses', '#clist');
+      const before = c; await p5.click('#cprep'); await p5.waitForTimeout(200); await p5.waitForFunction(() => !document.querySelector('#cprep').disabled); // refaire la liste ne cumule rien
+      assert.deepStrictEqual(Object.fromEntries((await read(p5, 'courses')).filter((x) => x.src === 'plan').map((x) => [x.n, x.qty])), before);
+      await p5.click('[data-sk=Semoule]'); assert.strictEqual((await read(p5, 'courses')).find((x) => x.n === 'Semoule').qty, '1 paquet de 500 g');
+      await p5.click('#clist .ci:has-text("Riz basmati") input'); await p5.click('#clist .ci:has-text("Riz basmati") [data-act=tostock]');
+      assert.strictEqual((await S5('riz')).qty, '1,5 kg');
+    });
+    await check('Petits-déj et repas sur la même liste : les besoins s’ajoutent une seule fois', async () => {
+      const q = await open({ key, profil, planning: {}, stock: [item('b', 'Beurre', 'frigo', 'low', '20 g')], prepJour: new Date().getDay() });
+      answer = { repas: [{ ...rep(0, 'Saumon et brocoli'), ingredients: [{ ...gg('Saumon'), quantite: '250 g' }, { ...gg('Beurre'), quantite: '240 g' }, { ...gg('Brocoli'), quantite: '1' }] }] };
+      const B = async () => (await read(q, 'courses')).filter((x) => x.n === 'Beurre').map((x) => [x.qty, x.nb, x.nr]);
+      await go(q, 'courses');
+      for (let i = 0; i < 2; i++) { await q.click('#cprep'); await q.waitForTimeout(200); await q.waitForFunction(() => !document.querySelector('#cprep').disabled); assert.deepStrictEqual(await B(), [['1 plaquette de 500 g', 290, 50]]); }
+      assert.ok(!(await read(q, 'courses')).some((x) => /^\d+ g$/.test(x.qty) && parseInt(x.qty) < 100), 'taille introuvable en magasin');
+      assert.ok((await wide(q)) <= 0); await view(q, '27-petitdej', '#clist');
+    });
+    await check('Cinq choix dont le plat aux courses faites ; invités dans les portions ; faim et restes demandés', async () => {
+      await p5.evaluate(() => { const s = JSON.parse(localStorage.getItem('fl-stock')); for (const n of ['Filets de poulet', 'Beurre', 'Brocoli']) s.push({ id: 'n' + n, n, zone: 'frigo', lvl: 'ok', qty: '500 g', d: '', p: false, note: '' }); localStorage.setItem('fl-stock', JSON.stringify(s)); localStorage.setItem('fl-v', '1'); });
+      await p5.reload(); await go(p5, 'cuisiner'); await p5.click('#opts summary'); await p5.click('[data-meal=diner]'); await p5.click('[data-inv="1"]'); await p5.fill('#invT', 'allergie aux noix');
+      await view(p5, '25-invites', '.gen');
+      answer = { recettes: [...Array(6)].map((_, i) => ({ titre: 'Idée ' + i, duree_min: 20, pourquoi: 'x', ingredients_stock: ['Riz'], manque: [], a_part: '', fiche: '' })) };
+      await p5.click('#go'); await p5.waitForSelector('.prop');
+      assert.strictEqual(await p5.locator('.prop').count(), 5);
+      assert.match(await p5.textContent('.prop >> nth=0'), /Poulet au riz et brocoli.*Courses déjà faites/s);
+      assert.match(last(), /propose exactement 4 recettes/); assert.match(last(), /POUR : Alix et Sam \+ 1 invité \(3 portions\)\. INVITÉS[^\n]*allergie aux noix/); assert.match(last(), /QUANTITÉS[^\n]*environ 390 g de viande/);
+      answer = { titre: 'Poulet au riz et brocoli', portions: '3', duree: '20 min', ingredients: [{ nom: 'Riz', quantite: '200 g', stock: 'oui' }], a_part: [], etapes: ['Cuire.'], conseil_activite: '', astuce: '', conservation: '' };
+      await p5.click('.prop >> nth=0'); await p5.waitForSelector('[data-r=cook]'); assert.match(last(), /courses ont été faites pour ces ingrédients[^\n]*Filets de poulet 280 g/);
+      await p5.click('[data-r=cook]'); await p5.click('#detail [data-uok]'); await p5.waitForSelector('#detail .fb');
+      assert.ok((await read(p5, 'plan')).items[0].done); assert.strictEqual((await read(p5, 'inv')).n, 0);
+      await p5.reload(); assert.match(await p5.textContent('#alerts'), /Après manger : Poulet au riz et brocoli.*Alix : encore faim.*Sam : encore faim.*des restes/s);
+      await p5.click('[data-ap=a][data-v="1"]'); await p5.click('[data-ap=b][data-v="2"]'); await p5.click('.fb [data-rs="2"]');
+      await view(p5, '26-apres-repas', '#alerts'); assert.ok((await wide(p5)) <= 0);
+      const s = (await read(p5, 'stock')).find((x) => x.rs); assert.deepStrictEqual([s.n, s.qty, s.zone, s.o], ['Reste : Poulet au riz et brocoli', '2 portions', 'frigo', day(0)]);
+      assert.match(await p5.textContent('#alerts'), /À finir vite.*Reste : Poulet au riz et brocoli \(3 j\)/s);
+      await p5.click('[data-fbk]'); assert.ok(!/Après manger/.test(await p5.textContent('#alerts')));
+      const r = (await read(p5, 'repas'))[0]; assert.deepStrictEqual([r.ap, r.rest, r.pers, r.inv], [{ a: 1, b: 2 }, 2, 3, 1]);
+      answer = { recettes: [{ titre: 'Riz sauté de restes', duree_min: 9, pourquoi: 'x', ingredients_stock: ['Reste : Poulet au riz et brocoli', 'Riz'], manque: [], a_part: '', fiche: '' }] };
+      await p5.click('#go'); await p5.waitForFunction(() => /Riz sauté de restes/.test(document.querySelector('#props').textContent));
+      assert.match(last(), /RESTES DÉJÀ CUISINÉS[^\n]*\n- Reste : Poulet au riz et brocoli/); assert.match(last(), /au moins une recette doit réutiliser/); assert.strictEqual(await p5.locator('.prop .miss').count(), 0);
+      await go(p5, 'stock'); await p5.click('summary:text("Ajouter un reste")'); await p5.fill('#rs-n', 'Gratin'); await p5.click('#rsadd button'); assert.match(await p5.textContent('#slist'), /Reste : Gratin/);
+    });
+    await check('Appétit appris envoyé à l’IA et affiché dans Réglages ; sauvegarde complète', async () => {
+      const m = (i, a) => ({ rid: 'q' + i, t: '2026-12-01T10:00:00Z', titre: 'Plat ' + i, repas: 'diner', note: null, note2: null, who: 'ge', pers: 2, inv: 0, pf: { a: 1, b: 1 }, ap: { a, b: 2 }, rest: 0, fbk: true });
+      const q = await open({ key, profil, planning: {}, who: '"ge"', stock: [...stock, item('rs1', 'Reste : Gratin', 'frigo', 'ok', '1 portion', { rs: true, pl: 'Gratin', o: day(-1), od: 3, x: day(2), zm: true })], repas: [m(1, 0), m(2, -2), m(3, 0)] });
+      await q.click('#opts summary'); await q.click('[data-meal=diner]'); answer = { recettes: [] }; await q.click('#go'); await q.waitForFunction(() => !document.querySelector('#go').disabled);
+      assert.match(last(), /Alix : portions normales d’après ses repas ; Sam : portions 20 % plus petites/);
+      await go(q, 'reglages'); assert.match(await q.textContent('#tastes'), /Vos portions.*Sam : portions 20 % plus petites/s);
+      await q.evaluate(() => { navigator.clipboard.writeText = async () => { throw Error(); }; }); await q.click('#expBtn'); const code = await q.inputValue('#impTxt'), z = await open({ planning: {} });
+      await go(z, 'reglages'); await z.fill('#impTxt', code); await z.click('#impBtn');
+      const s = (await read(z, 'stock')).find((x) => x.id === 'rs1'); assert.deepStrictEqual([s.rs, s.x, s.zm, s.od], [true, day(2), true, 3]); assert.deepStrictEqual((await read(z, 'repas'))[0].ap, { a: 0, b: 2 });
     });
     await check('Aucune erreur de page, aucun autre site contacté', () => {
       assert.deepStrictEqual(errors, []);
