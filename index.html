@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Food Lab</title>
-<meta name="claude:search" content="Application de cuisine installable du foyer : un grand bouton Générer des recettes propose cinq plats faisables avec le stock, adaptés à l'activité sportive du jour, puis affiche la recette complète. Alerte sur les dates de consommation proches et sur les courses à prévoir, avec une liste préparée par rayon. Stock des frigos, congélateur et placards modifiable d'un geste, en violet aubergine et jaune mangue.">
+<meta name="claude:search" content="Application de cuisine installable du foyer : un grand bouton Générer des recettes propose trois plats faisables avec le stock, adaptés à l'activité sportive du jour, puis affiche la recette complète. Alerte sur les dates de consommation proches et sur les courses à prévoir, avec une liste préparée par rayon. Stock des frigos, congélateur et placards modifiable d'un geste, en violet aubergine et jaune mangue.">
 <meta name="theme-color" content="#101216"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Food Lab">
 <style>
 /* Style commun des 3 applis (validé par JJ le 20/12/2026) : toujours sombre, Food Lab en vert. */
@@ -149,7 +149,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 .outb{display:grid;grid-template-columns:repeat(4,auto);gap:6px;margin-top:6px}.outb .btn{min-height:44px;padding:0 8px;font-size:14px;background:var(--bg);margin:0}
 .due{padding:8px 0;border-top:1px solid var(--line)}.due:first-of-type{border-top:0}.due small{display:block;color:var(--soft);font-size:13px}.due .q{color:var(--soft)}
 .stp{display:flex;align-items:center;gap:14px}.stp b{min-width:24px;text-align:center;font-size:18px}.stp .btn{min-width:48px;font-size:20px;background:var(--bg)}#invT{margin-top:8px}#invT[hidden]{display:none}
-.fb .t{margin:12px 0 6px;font-weight:500}.prop .meta .tip{display:block;color:var(--acc);font-weight:500}
+.tip2{background:color-mix(in srgb,var(--acc) 14%,transparent);padding:10px 12px;border-radius:10px;margin-top:10px;font-size:15px}.tip2 p{margin:6px 0 0}.tip2 p b{display:inline}.fb .t{margin:12px 0 6px;font-weight:500}.prop .meta .tip{display:block;color:var(--acc);font-weight:500}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -193,7 +193,7 @@ h3.ray{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--
  <div class="chipset" id="sf" style="margin-bottom:8px"></div>
  <div id="slist"></div>
  <form class="add spadd" id="sadd"><input id="sa-n" placeholder="Nouveau produit, je le range tout seul" aria-label="Nouveau produit" maxlength="80" required><button class="btn">Ajouter</button></form>
- <details class="paste"><summary>Ajouter un reste</summary><form id="rsadd"><input id="rs-n" placeholder="Quel plat ?" aria-label="Quel plat ?" maxlength="60" required><div class="two" style="margin-top:8px"><select id="rs-q" aria-label="Combien de portions"><option>½ portion</option><option selected>1 portion</option><option>2 portions</option><option>3 portions</option><option>4 portions</option></select><select id="rs-z" aria-label="Où est-il rangé"><option value="frigo">Au frigo, 3 jours</option><option value="congel">Au congélateur</option></select></div><button class="btn" style="margin-top:8px;width:100%">Ajouter ce reste</button></form></details>
+ <details class="paste"><summary>Ajouter un reste</summary><form id="rsadd"><input id="rs-n" placeholder="Quel plat ?" aria-label="Quel plat ?" maxlength="60" required><div class="two" style="margin-top:8px"><input id="rs-q" placeholder="Ex. 300 g, 2 portions" aria-label="Quantité de restes" maxlength="40" autocomplete="off"><select id="rs-z" aria-label="Où est-il rangé"><option value="frigo">Au frigo, 3 jours</option><option value="congel">Au congélateur</option></select></div><button class="btn" style="margin-top:8px;width:100%">Ajouter ce reste</button></form></details>
  <details id="gone"><summary>Finis ou jetés récemment</summary><div id="goneL"></div></details>
  <details><summary>Derniers changements</summary><ul class="log" id="log"></ul></details>
 </section>

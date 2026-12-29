@@ -76,65 +76,6 @@
     return best;
   }
 
-  // Ingrédient d'un lot → mots à trouver dans le nom du produit. « base » : produit courant de la cuisine,
-  // jamais réservé en entier d'office (sinon plus d'œufs ni de beurre pour les repas).
-  const KEYS = [
-    ['farine t80', ['farine t80', 'farine semi complete']],
-    ['farine t55', ['farine t55', 'farine t45', 'farine de ble', '=farine'], true],
-    ['flocon', ['flocon d avoine', 'avoine']],
-    ['levure chimique', ['levure chimique']],
-    ['levure boulangere', ['levure boulangere', 'levure seche']],
-    ['puree de noisette', ['puree de noisette']],
-    ['chocolat noir', ['chocolat noir']],
-    ['graine de chia', ['chia']],
-    ['graine de courge', ['graine de courge']],
-    ['graine de sesame', ['sesame']],
-    ['lin moulu', ['lin']],
-    ['amande effilee', ['amande effilee']],
-    ['amande nature', ['amande nature', 'amande entiere', '=amande']],
-    ['noix de cajou', ['cajou']],
-    ['cerneaux de noix', ['cerneaux de noix', '=noix']],
-    ['riz souffle', ['riz souffle']],
-    ['edamame', ['edamame']],
-    ['pois chiche grille', ['pois chiche grille']],
-    ['grue de cacao', ['grue de cacao', 'eclat de feve de cacao']],
-    ['skyr', ['skyr']],
-    ['kefir', ['kefir']],
-    ['mangue', ['mangue']],
-    ['ananas', ['ananas']],
-    ['kiwi', ['kiwi']],
-    ['myrtille', ['myrtille']],
-    ['banane', ['banane']],
-    ['pomme golden', ['=pomme', 'pomme golden', 'pomme granny'], true],
-    ['gingembre', ['gingembre'], true],
-    ['oeuf', ['oeuf'], true],
-    ['beurre', ['=beurre', 'beurre doux', 'beurre demi sel'], true],
-    ['lait', ['=lait', 'lait demi ecreme', 'lait entier', 'lait ecreme'], true],
-    ['sucre', ['=sucre', 'sucre blanc', 'sucre en poudre', 'sucre roux'], true],
-    ['miel', ['miel'], true],
-    ['vanille', ['vanille'], true],
-    ['paprika', ['paprika'], true],
-  ].map(([k, words, base]) => ({ k: norm(k), words: words.map((w) => (w[0] === '=' ? '=' + norm(w.slice(1)) : norm(w))), base: !!base }));
-  const keyOf = (lotName) => {
-    const n = norm(lotName);
-    return KEYS.find((x) => has(n, x.k)) || { k: n, words: [n], base: false };
-  };
-  const fits = (key, stockName) => {
-    const n = norm(head(stockName));
-    if (key.k === 'gingembre' && / (moulu|poudre) /.test(' ' + n + ' ')) return false; // l'épice ne remplace pas le frais
-    return key.words.some((w) => (w[0] === '=' ? n === w.slice(1) : has(n, w)));
-  };
-  const RANK = { ok: 3, low: 2, unk: 1, none: 0 };
-
-  // Réserve : choix à la main (s.r = true ou false) d'abord, sinon tout produit propre aux lots.
-  function isReserved(s, lots) {
-    if (!s) return false;
-    if (typeof s.r === 'boolean') return s.r;
-    return lots.some((l) => {
-      const k = keyOf(l[0]);
-      return !k.base && fits(k, s.n);
-    });
-  }
   // Quantité simple « 1,4 kg », « 560 g », « 14 », « 2 x 500 g » → { v, u } ; sinon null.
   function qty(q) {
     const parts = String(q || '').split('+').map(one);
@@ -268,30 +209,6 @@
     const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     return s.d && s.d < k ? s.d : k;
   }
-  // Un ingrédient de lot est-il chez toi ? oui | verifier | non
-  function itemState(lot, stock, todayKey) {
-    const key = keyOf(lot[0]);
-    const found = stock.filter((s) => fits(key, s.n) && s.r !== false && !s.rs).sort((a, b) => (RANK[b.lvl] || 0) - (RANK[a.lvl] || 0));
-    // Date passée : le produit compte encore, tant qu'il n'a pas été jeté à la main (v2.5).
-    const live = found.filter((s) => s.lvl !== 'none');
-    if (!live.length) return { n: lot[0], q: lot[1], st: 'non' };
-    const need = qty(lot[1]);
-    if (need) {
-      const qs = live.map(amount);
-      if (qs.every((x) => x && x.u === need.u)) {
-        const sum = qs.reduce((a, x) => a + x.v, 0);
-        return { n: lot[0], q: lot[1], st: sum >= need.v ? 'oui' : 'non', sum: { v: sum, u: need.u }, have: live.map((s) => s.qty).join(' + ') };
-      }
-    }
-    return { n: lot[0], q: lot[1], st: live[0].lvl === 'ok' ? 'oui' : 'verifier' };
-  }
-  const optional = (lot) => /facultatif|au goût/.test(lot[1] || '');
-  function lotState(lot, stock, todayKey) {
-    const all = lot.map((l) => ({ ...itemState(l, stock, todayKey), ray: l[2], opt: optional(l) }));
-    const missing = all.filter((x) => x.st === 'non' && !x.opt),
-      check = all.filter((x) => x.st === 'verifier' && !x.opt);
-    return { all, missing, check, ready: !missing.length && !check.length };
-  }
   // Prochaine séance au jour choisi (0 = dimanche), aujourd'hui compris : nombre de jours.
   const daysTo = (weekday, from) => (((weekday - from) % 7) + 7) % 7;
   // Un lot est à préparer si les portions ne tiennent pas jusqu'à la séance de la semaine suivante.
@@ -333,5 +250,5 @@
     return 'Autre';
   }
 
-  return { head, unbox, composed, score, used, rest, isShape, amount, fmt, level, openDays, limit, norm, KEYS, keyOf, fits, isReserved, qty, itemState, lotState, daysTo, lotDue, shortage, DRIVE, driveRay };
+  return { head, unbox, composed, score, used, rest, isShape, amount, fmt, level, openDays, limit, norm, qty, daysTo, lotDue, shortage, DRIVE, driveRay };
 });

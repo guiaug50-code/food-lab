@@ -192,5 +192,5 @@
   // Total à cuisiner, à partir d'une assiette adulte courante.
   const totals = (sumF) => ({ prot: up(sumF * 130, 10), fec: up(sumF * 75, 5), leg: up(sumF * 200, 10) });
 
-  return { zoneOf, sure, cold, risky, keepDays, rowOf, base, packText, decide, FEEL, MIN, appetite, pct, totals };
+  return { zoneOf, sure, cold, risky, keepDays, rowOf, base, have, packText, decide, FEEL, MIN, appetite, pct, totals };
 });
